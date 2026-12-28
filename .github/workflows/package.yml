@@ -38,7 +38,7 @@ jobs:
           chown -R build:build .
 
       - name: Make the package, bringing in what it names
-        run: su build -c 'cd packaging && makepkg --syncdeps --noconfirm --force'
+        run: su build -c 'cd packaging && PACKAGER="Colibrium <https://github.com/colibriumos>" makepkg --syncdeps --noconfirm --force'
 
       - name: Install it
         run: |

@@ -82,12 +82,30 @@ smallest. Saved edits reload at once.
 
 ## Try it
 
-On Arch Linux it is a package, made from this tree:
+On Arch Linux it is a package. Tell the computer to trust the key that
+signs it, once:
 
 ```sh
-make package
-sudo pacman -U packaging/colibrium-*.pkg.tar.zst
+curl -fsSLO https://raw.githubusercontent.com/colibriumos/colibrium/main/packaging/colibrium.asc
+sudo pacman-key --add colibrium.asc
+sudo pacman-key --lsign-key CC3EC3E7DCFA05AB949B044CE7535C9ECF264310
 ```
+
+Add the package repository at the end of `/etc/pacman.conf`:
+
+```ini
+[colibrium]
+Server = https://github.com/colibriumos/colibrium/releases/download/repo
+```
+
+Then install it:
+
+```sh
+sudo pacman -Sy colibrium
+```
+
+`make package` makes the same package from this tree, to install with
+`sudo pacman -U packaging/colibrium-*.pkg.tar.zst`.
 
 Installing it installs what the desktop needs:
 [packaging/PKGBUILD](packaging/PKGBUILD) names every package. It adds
