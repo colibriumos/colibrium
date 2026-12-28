@@ -36,6 +36,12 @@ local:
 console:
 	./scripts/local console
 
+# The package for Arch Linux, made from this tree: packaging/colibrium-<version>-x86_64.pkg.tar.zst.
+# On a computer it is installed with: sudo pacman -U <that file>
+.PHONY: package
+package:
+	cd packaging && makepkg --force
+
 .PHONY: web-check web-libs
 web-check:
 	node --check web/sky.js
@@ -96,6 +102,11 @@ web-check:
 	sh -n scripts/greet
 	sh -n scripts/start-wallpaper
 	sh -n scripts/session
+	sh -n scripts/places
+	sh -n scripts/move-choices
+	sh -n tools/stage
+	bash -n packaging/PKGBUILD
+	grep -qx "version = \"$$(sed -n 's/^pkgver=//p' packaging/PKGBUILD)\"" Cargo.toml
 	cargo fmt --check
 	cargo test --locked --release --all-features
 	cargo clippy --locked --release --all-features --all-targets -- -D warnings

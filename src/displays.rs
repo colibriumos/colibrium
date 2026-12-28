@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 use std::{
     cell::{Cell, RefCell},
     collections::HashMap,
-    env, fs,
+    fs,
     path::PathBuf,
     process::Command,
     rc::Rc,
@@ -192,12 +192,10 @@ fn keeping(lines: &str, description: &str, set: &Setting) -> String {
     all.join("\n") + "\n"
 }
 
-/// Where the person's choices for their monitors are kept.
+/// Where the person's choices for their monitors are kept. They stay with
+/// this computer's state: they name the monitors that are on this desk.
 fn choices() -> Option<PathBuf> {
-    let state = env::var_os("XDG_STATE_HOME")
-        .map(PathBuf::from)
-        .or_else(|| Some(PathBuf::from(env::var_os("HOME")?).join(".local/state")))?;
-    Some(state.join("colibrium/displays"))
+    crate::place::state("displays")
 }
 
 fn keep(monitors: &[Monitor]) {

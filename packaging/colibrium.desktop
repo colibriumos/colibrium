@@ -1,0 +1,6 @@
+[Desktop Entry]
+Name=Colibrium
+Comment=A desktop where apps are written in JavaScript, CSS and HTML
+Exec=/usr/lib/colibrium/session
+Type=Application
+DesktopNames=Hyprland

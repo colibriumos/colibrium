@@ -309,9 +309,8 @@ fn main() -> glib::ExitCode {
         .flags(flags)
         .build();
     // The session a login starts lies beside this program.
-    let session = std::env::current_exe()
-        .ok()
-        .and_then(|program| Some(program.parent()?.join("session")))
+    let session = colibrium::place::programs()
+        .map(|programs| programs.join("session"))
         .map(|session| session.to_string_lossy().into_owned())
         .unwrap_or_default();
     let started = Cell::new(false);

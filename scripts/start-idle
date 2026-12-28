@@ -6,20 +6,21 @@
 # the screen on holds it off. Without that package nothing here runs, and
 # the screen locks only when the person asks.
 #
-# The times are the person's, kept with the desktop's other state, one to a
+# The times are the person's, kept with their other choices, one to a
 # line in seconds: "lock 300". Nought is never. The file is read as text
 # here and never run. While the person keeps the computer awake, a file
 # that lasts as long as the login is there, and nothing happens by itself.
 # Run again, this starts the service again with what holds then.
 set -eu
-cd "${CLBR_HOME:-/opt/colibrium}"
-home=$PWD
+here=$(cd -P -- "$(dirname -- "$0")" && pwd)
+cd "$here"
 command -v hypridle >/dev/null 2>&1 || exit 0
-state=${XDG_STATE_HOME:-$HOME/.local/state}/colibrium/idle
+. "$here/places"
+times=$clbr_choices/idle
 run=${XDG_RUNTIME_DIR:?}/clbr-idle
 mkdir -p "$run"
 lock=300 screen=600 sleep=1800
-if [ -r "$state" ]; then
+if [ -r "$times" ]; then
     while read -r name seconds more || [ -n "$name" ]; do
         [ -z "$more" ] || continue
         case $seconds in '' | *[!0-9]*) continue ;; esac
@@ -30,7 +31,7 @@ if [ -r "$state" ]; then
         screen) screen=$seconds ;;
         sleep) sleep=$seconds ;;
         esac
-    done <"$state"
+    done <"$times"
 fi
 if [ -e "$run/awake" ]; then lock=0 screen=0 sleep=0; fi
 on="hyprctl dispatch 'hl.dsp.dpms({action = \"on\"})'"
@@ -38,8 +39,8 @@ off="hyprctl dispatch 'hl.dsp.dpms({action = \"off\"})'"
 {
     # Any sleep waits until the compositor says the screen is locked.
     printf 'general {\n    lock_cmd = %s/start-lock\n    before_sleep_cmd = %s/start-lock\n    after_sleep_cmd = %s\n    inhibit_sleep = 3\n}\n' \
-        "$home" "$home" "$on"
-    [ "$lock" -eq 0 ] || printf 'listener {\n    timeout = %s\n    on-timeout = %s/start-lock\n}\n' "$lock" "$home"
+        "$here" "$here" "$on"
+    [ "$lock" -eq 0 ] || printf 'listener {\n    timeout = %s\n    on-timeout = %s/start-lock\n}\n' "$lock" "$here"
     [ "$screen" -eq 0 ] || printf 'listener {\n    timeout = %s\n    on-timeout = %s\n    on-resume = %s\n}\n' "$screen" "$off" "$on"
     [ "$sleep" -eq 0 ] || printf 'listener {\n    timeout = %s\n    on-timeout = systemctl suspend\n}\n' "$sleep"
 } >"$run/hypridle.conf.new"

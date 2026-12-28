@@ -14,10 +14,14 @@ else
 fi
 remote() { ssh -o BatchMode=yes -S "$socket" "$host" "$@"; }
 
-# The desktop's files are installed in /opt/colibrium and belong to root, so
+# The desktop's files are installed in /usr/lib/colibrium and
+# /usr/share/colibrium, where the package puts them, and belong to root, so
 # no program the person runs can change the desktop. Every copy there needs
-# the person's password on the host, asked once.
-place=/opt/colibrium
+# the person's password on the host, asked once. A deploy writes over what
+# the package installed: it is for testing, and the next package puts its
+# own files back.
+place=/usr/lib/colibrium
+shared=/usr/share/colibrium
 pass=
 # Asks for the password once, before anything else is read, and tries it
 # alone. Sent with an archive behind it, a wrong password would make sudo
@@ -43,39 +47,60 @@ as_root() {
     local script="'${1//"'"/$quote}'"
     { printf '%s\n' "$pass"; cat; } | remote "sudo -k -S -p '' /bin/sh -c $script"
 }
-# Reads an archive and puts what it holds in place. A file takes the place
-# of the old one in one step, so a program that is running is never written
-# over. Apps are copied into their folders, so running apps keep watching
-# the same folders.
+# Reads an archive laid out by tools/stage and puts what it holds in place.
+# A program or script takes the place of the old one in one step, so one
+# that is running is never written over. Apps are copied into their
+# folders, so running apps keep watching the same folders.
 install='
     set -eu
     umask 022
     place='$place'
-    mkdir -p "$place/apps" "$place/web" "$place/backgrounds" "$place/themes"
+    shared='$shared'
+    mkdir -p "$place" "$shared"
     stage=$(mktemp -d "$place/.stage.XXXXXXXX")
     trap "rm -rf -- \"\$stage\"" EXIT
     tar xf - -C "$stage" --no-same-owner --no-same-permissions
-    for file in "$stage"/*; do
-        [ -d "$file" ] || mv -f -- "$file" "$place/"
-    done
+    if [ -d "$stage$place" ]; then
+        for file in "$stage$place"/*; do
+            mv -f -- "$file" "$place/"
+        done
+    fi
     for folder in apps web backgrounds themes; do
-        [ ! -d "$stage/$folder" ] || cp -a "$stage/$folder/." "$place/$folder/"
+        [ -d "$stage$shared/$folder" ] || continue
+        mkdir -p "$shared/$folder"
+        cp -a "$stage$shared/$folder/." "$shared/$folder/"
     done
     # The pictures and the themes are the ones that were sent and no others:
     # one that was taken out of the desktop goes from the computer too.
     for folder in backgrounds themes; do
-        [ -d "$stage/$folder" ] || continue
-        for file in "$place/$folder"/*; do
-            [ -e "$stage/$folder/$(basename "$file")" ] || rm -f -- "$file"
+        [ -d "$stage$shared/$folder" ] || continue
+        for file in "$shared/$folder"/*; do
+            [ -e "$stage$shared/$folder/$(basename "$file")" ] || rm -f -- "$file"
         done
     done
-    # A picture used to lie beside the programs.
-    rm -f -- "$place/sunset.png"
-    chown -R root:root "$place"
-    chmod -R go-w "$place"
+    # The entry a login screen starts the session by, and the licenses.
+    for folder in /usr/share/wayland-sessions /usr/share/licenses/colibrium; do
+        [ -d "$stage$folder" ] || continue
+        mkdir -p "$folder"
+        cp -a "$stage$folder/." "$folder/"
+    done
+    chown -R root:root "$place" "$shared"
+    chmod -R go-w "$place" "$shared"
 '
+# send [--pages]: lays the files out here and installs them on the host.
+send() {
+    local laid
+    laid=$(mktemp -d)
+    if [[ ${1:-} == --pages ]]; then
+        tools/stage --pages "$laid"
+    else
+        tools/stage "$laid" target/release
+    fi
+    tar cf - -C "$laid" usr | as_root "$install"
+    rm -rf -- "$laid"
+}
 sync_web() {
-    tar cf - apps themes web/index.html web/sky.css web/sky.js | as_root "$install"
+    send --pages
 }
 
 case "$mode" in
@@ -92,13 +117,16 @@ case "$mode" in
     deploy)
         password
         cargo build --locked --release --features web --bin wallpaper --bin app --bin net --bin agent --bin wrap --bin lock --bin shot --bin keep --bin clips
-        # The pictures that can go behind everything: every PNG in assets but the mark. They go to a folder
-        # of their own on the host.
-        mapfile -t pictures < <(cd assets && ls -- *.png | grep -vx 'logo\.png')
-        tar cf - --transform='flags=r;s,^\([^/]*\.png\)$,backgrounds/\1,' \
-            -C scripts start-wallpaper start-app start-host start-agent start-lock start-idle start-shot start-clips session hyprland.lua greet greeter.lua -C ../assets "${pictures[@]}" \
-            -C "$PWD/target/release" wallpaper app net agent wrap lock shot keep clips \
-            -C "$PWD" apps themes web/index.html web/sky.css web/sky.js | as_root "$install"
+        send
+        # Choices an older desktop kept elsewhere come along, as the person, before the picture is read.
+        # What runs already still looks in the old place, until the person logs in again. The compositor
+        # reads its settings by itself when the file arrives, which is before the move: it is told to read
+        # them once more, or the person's own shortcuts would be gone until the next login.
+        moved=$(remote "$place/move-choices" </dev/null)
+        if [[ -n $moved ]]; then
+            remote 'hyprctl -i 0 reload >/dev/null 2>&1 || true' </dev/null
+            printf '%s\n' "$moved" "Your choices are now in ~/.config/colibrium. Log out and in once: what runs now looks in the old place."
+        fi
         if remote 'systemctl --user is-active --quiet "clbr-wallpaper*.service"' </dev/null; then
             # Hyprland starts it, so it gets the session's environment. The new one comes over the one
             # that runs, which the script then stops.

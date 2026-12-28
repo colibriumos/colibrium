@@ -6,7 +6,7 @@
 //! It makes the display socket and the filtered buses, then becomes
 //! `bwrap`. If any of that fails the program is not started at all, and the
 //! person is told why.
-use colibrium::{hyprland, notes, programs, wrap};
+use colibrium::{hyprland, notes, place, programs, wrap};
 use std::{
     env,
     ffi::OsString,
@@ -145,25 +145,24 @@ fn path(name: &str) -> Option<PathBuf> {
 
 /// Sets everything up and becomes `bwrap`. Returns only if it could not.
 fn start(mine: &Path, id: &str, command: &[OsString]) -> &'static str {
-    let (Some(run), Some(home)) = (path("XDG_RUNTIME_DIR"), path("HOME")) else {
+    let Some(run) = path("XDG_RUNTIME_DIR") else {
         return "The session has no folder of its own.";
     };
     let shown = env::var("WAYLAND_DISPLAY").unwrap_or_default();
     let Some(name) = Path::new(&shown).file_name().and_then(|name| name.to_str()) else {
         return "There is no display to open it on.";
     };
-    let desktop = env::current_exe()
-        .ok()
-        .and_then(|file| Some(file.parent()?.to_owned()));
-    let Some(desktop) = desktop else {
+    let Some(desktop) = place::programs() else {
         return "The desktop could not find its own files.";
     };
-    let (state, config) = (path("XDG_STATE_HOME"), path("XDG_CONFIG_HOME"));
-    let guarded = wrap::guarded(&desktop, &home, state.as_deref(), config.as_deref());
-    let places = wrap::Places::new(&run, mine, id, name, guarded);
+    let Some(guard) = wrap::guard(&desktop, |name| env::var_os(name)) else {
+        return "The session does not say where your own folders are.";
+    };
+    let places = wrap::Places::new(&run, mine, id, name, guard);
     // A folder that is not there cannot be made read-only, and the program
     // could then make it. So each is made first.
-    let made = places.guarded[1..].iter().try_for_each(fs::create_dir_all);
+    let kept = places.guarded.iter().chain(&places.open);
+    let made = kept.clone().try_for_each(fs::create_dir_all);
     if made
         .and_then(|()| private(mine))
         .and_then(|()| private(&places.kept))

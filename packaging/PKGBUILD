@@ -1,0 +1,64 @@
+# The package for Arch Linux. It is built from the tree this file is in, so
+# a package is the commit it was made from:
+#
+#   make package
+#
+# What the desktop needs is named here once, and installing the package
+# installs it. The programs go to /usr/lib/colibrium and what comes with
+# them to /usr/share/colibrium: tools/stage holds the list.
+pkgname=colibrium
+pkgver=0.1.0
+pkgrel=1
+pkgdesc='A Linux desktop where apps are written in JavaScript, CSS and HTML'
+arch=('x86_64')
+url='https://github.com/colibriumos/colibrium'
+license=('MIT')
+depends=(
+    # The session, and what draws.
+    'hyprland' 'webkitgtk-6.0' 'gtk4-layer-shell' 'mesa' 'xorg-xwayland' 'xorg-xrdb' 'qt5-wayland'
+    # The login screen, the lock, and locking and sleeping by itself.
+    'greetd' 'pam' 'pambase' 'hypridle'
+    # The picture behind everything, and a picture of the screen.
+    'swaybg' 'grim'
+    # Sound, Wi-Fi, Bluetooth and a monitor's brightness.
+    'pipewire' 'pipewire-pulse' 'pipewire-alsa' 'wireplumber' 'libpulse'
+    'networkmanager' 'bluez' 'ddcutil'
+    # Passwords on the desktop's own card, and the sandbox programs run in.
+    'polkit' 'bubblewrap' 'xdg-dbus-proxy'
+    # Installing programs.
+    'pacman' 'libarchive' 'archlinux-appstream-data'
+    # What other programs ask the system for.
+    'xdg-desktop-portal' 'xdg-desktop-portal-gtk' 'glib2' 'dconf' 'gsettings-desktop-schemas'
+    # Type, and the terminal on Super + Return.
+    'ttf-dejavu' 'adwaita-fonts' 'ghostty'
+    'systemd' 'util-linux' 'kbd'
+)
+optdepends=(
+    "plymouth: the desktop's mark while the computer starts and stops"
+    'papirus-icon-theme: pictures in Software for packages that bring none'
+    'lib32-mesa: games and Steam, with the 32-bit Vulkan driver for the graphics card'
+    'lib32-libxrandr: older games'
+)
+makedepends=('rust')
+options=('!lto' '!debug')
+
+_root=$(cd -P -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+_programs=(wallpaper app net agent wrap lock shot keep clips)
+
+prepare() {
+    cd "$_root"
+    # The package and the programs carry one version.
+    grep -qx "version = \"$pkgver\"" Cargo.toml
+    cargo fetch --locked
+}
+
+build() {
+    cd "$_root"
+    # Apart from the tree's own builds, which are made with other settings.
+    export CARGO_TARGET_DIR="$srcdir/target"
+    cargo build --frozen --release --features web "${_programs[@]/#/--bin=}"
+}
+
+package() {
+    "$_root/tools/stage" "$pkgdir" "$srcdir/target/release"
+}

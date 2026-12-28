@@ -6,9 +6,11 @@
 # pacman needs both. The session's number tells the system whose screen the
 # password card is on.
 set -eu
-cd "${CLBR_HOME:-/opt/colibrium}"
+here=$(cd -P -- "$(dirname -- "$0")" && pwd)
+cd "$here"
+. "$here/places"
 systemctl --user is-active -q clbr-agent.service && exit 0
 exec systemd-run --user --collect -q --unit=clbr-agent \
     -p Restart=on-failure \
     -E WAYLAND_DISPLAY -E GDK_BACKEND=wayland -E GSK_RENDERER=cairo -E XDG_SESSION_ID \
-    "$PWD/agent" "$PWD/apps"
+    "$here/agent" "$clbr_shared/apps"

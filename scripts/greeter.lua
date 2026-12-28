@@ -1,7 +1,7 @@
 -- The compositor for the screen before anyone is logged in. It shows one
 -- thing, the desktop's login screen, and has no shortcut at all: nothing
 -- can be opened from here. When the screen ends, so does the compositor.
-local home = os.getenv("CLBR_HOME") or "/opt/colibrium"
+local home = os.getenv("CLBR_HOME") or "/usr/lib/colibrium"
 hl.monitor({ output = "", mode = "preferred", position = "auto", scale = 1 })
 hl.config({
     general = { gaps_in = 0, gaps_out = 0, border_size = 0 },

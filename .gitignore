@@ -1,5 +1,8 @@
 # What the build makes.
 /target/
+/packaging/src/
+/packaging/pkg/
+*.pkg.tar.zst
 
 # What editors, tools and systems leave behind.
 .DS_Store

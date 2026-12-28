@@ -15,7 +15,11 @@
 //! It does not keep the program from the person's own files. A program can
 //! still write a file that something else runs later, such as the shell's
 //! start file.
-use crate::programs::{ENDING, Program};
+use crate::{
+    look,
+    place::{self, Kind},
+    programs::{ENDING, Program},
+};
 use std::{
     ffi::OsString,
     path::{Path, PathBuf},
@@ -158,45 +162,72 @@ pub struct Places {
     pub kept: PathBuf,
     /// What the program may read and not write.
     pub guarded: Vec<PathBuf>,
+    /// What it may write though it lies in one of those.
+    pub open: Vec<PathBuf>,
     /// The display's name inside, such as `wayland-1`.
     pub display: String,
 }
 
 impl Places {
     /// The places for one start of a program, in the folder `mine`.
-    pub fn new(run: &Path, mine: &Path, id: &str, display: &str, guarded: Vec<PathBuf>) -> Self {
+    pub fn new(run: &Path, mine: &Path, id: &str, display: &str, guard: Guard) -> Self {
         Self {
             run: run.to_owned(),
             mine: mine.to_owned(),
-            kept: run.join("clbr-programs").join(id),
-            guarded,
+            kept: place::lasting(run, "programs").join(id),
+            guarded: guard.closed,
+            open: guard.open,
             display: display.to_owned(),
         }
     }
 }
 
+/// What every wrapped program is kept from writing, and what it may write
+/// all the same.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Guard {
+    pub closed: Vec<PathBuf>,
+    pub open: Vec<PathBuf>,
+}
+
 /// What a wrapped program may read and not write: the desktop's own files
-/// first, then its saved state and the person's settings for the service
-/// manager, which runs what they name at every login.
-pub fn guarded(
-    desktop: &Path,
-    home: &Path,
-    state: Option<&Path>,
-    config: Option<&Path>,
-) -> Vec<PathBuf> {
-    let state = state.map_or_else(|| home.join(".local/state"), Path::to_owned);
-    let config = config.map_or_else(|| home.join(".config"), Path::to_owned);
-    vec![
-        desktop.to_owned(),
-        state.join("colibrium"),
-        config.join("systemd"),
-        config.join("environment.d"),
-    ]
+/// first, which are its programs and what comes with them, then
+/// everything the desktop keeps for the person, which is what
+/// they chose, what this computer remembers and what they installed, and
+/// last their settings for the service manager, which runs what they name
+/// at every login. A program that could write the person's choices could
+/// give itself a shortcut or take the screen's lock away.
+///
+/// One folder among the choices stays open: the person's own themes. A
+/// theme is values and nothing else, read with care, and the person writes
+/// one in any editor they like, which is a wrapped program too.
+///
+/// `said` gives what the session says of a name. `None` when it does not
+/// say where the person's folders are.
+pub fn guard(desktop: &Path, said: impl Fn(&str) -> Option<OsString>) -> Option<Guard> {
+    let settings = place::theirs(Kind::Choices, &said)?;
+    let choices = place::folder(Kind::Choices, &said)?;
+    let mut closed = vec![desktop.to_owned()];
+    let shared = place::shared_of(desktop);
+    if shared != desktop {
+        closed.push(shared);
+    }
+    closed.extend([
+        choices.clone(),
+        place::folder(Kind::State, &said)?,
+        place::folder(Kind::Data, &said)?,
+        settings.join("systemd"),
+        settings.join("environment.d"),
+    ]);
+    Some(Guard {
+        open: vec![choices.join(look::THEIRS)],
+        closed,
+    })
 }
 
 /// The folder one start's sockets are in, named for the service it runs in.
 pub fn folder(run: &Path, unit: &str) -> PathBuf {
-    run.join("clbr-wrap").join(unit)
+    place::lasting(run, "wrap").join(unit)
 }
 
 /// What `xdg-dbus-proxy` is run with: the session bus let through for a few
@@ -231,6 +262,7 @@ pub fn sandbox(places: &Places, lasts: i32, command: &[OsString]) -> Vec<OsStrin
         mine,
         kept,
         guarded,
+        open,
         display,
     } = places;
     let mut all: Vec<OsString> = Vec::new();
@@ -242,6 +274,10 @@ pub fn sandbox(places: &Places, lasts: i32, command: &[OsString]) -> Vec<OsStrin
     add(&[&"--unshare-pid", &"--proc", &"/proc"]);
     for place in guarded {
         add(&[&"--ro-bind", place, place]);
+    }
+    // After what holds them, so these are the folders as they are.
+    for place in open {
+        add(&[&"--bind", place, place]);
     }
     // The session's folder holds the compositor's own socket, the service
     // manager's, and other apps' helpers. The program gets one of its own.
@@ -312,13 +348,13 @@ mod tests {
     }
 
     fn places() -> Places {
-        let (desktop, home) = (Path::new("/opt/colibrium"), Path::new("/home/ada"));
+        let said = |name: &str| (name == "HOME").then(|| OsString::from("/home/ada"));
         Places::new(
             Path::new("/run/user/1000"),
             Path::new("/run/user/1000/clbr-wrap/clbr-program-chrome-7"),
             "google-chrome.desktop",
             "wayland-1",
-            guarded(desktop, home, None, None),
+            guard(Path::new("/usr/lib/colibrium"), said).unwrap(),
         )
     }
 
@@ -412,15 +448,18 @@ mod tests {
     }
 
     #[test]
-    fn the_desktop_and_what_starts_at_login_are_read_only() {
+    fn the_desktop_what_it_keeps_and_what_starts_at_login_are_read_only() {
         let all = words(&sandbox(
             &places(),
             5,
             &["chrome".into(), "--new-window".into()],
         ));
         for place in [
-            "/opt/colibrium",
+            "/usr/lib/colibrium",
+            "/usr/share/colibrium",
+            "/home/ada/.config/colibrium",
             "/home/ada/.local/state/colibrium",
+            "/home/ada/.local/share/colibrium",
             "/home/ada/.config/systemd",
             "/home/ada/.config/environment.d",
         ] {
@@ -428,9 +467,64 @@ mod tests {
             assert_eq!(all[at - 1], "--ro-bind", "{place}");
             assert_eq!(all[at + 1], place);
         }
+        // The person's own themes are theirs to write, in any editor. The
+        // folder is opened after the one it lies in is closed.
+        let themes = "/home/ada/.config/colibrium/themes";
+        let at = all.iter().position(|word| word == themes).expect(themes);
+        assert_eq!(
+            (all[at - 1].as_str(), all[at + 1].as_str()),
+            ("--bind", themes)
+        );
+        let closed = all
+            .iter()
+            .position(|word| word == "/home/ada/.config/colibrium");
+        assert!(closed.unwrap() < at);
+        // Nothing else among the choices is opened.
+        let opened = all.iter().enumerate().filter(|(at, word)| {
+            word.as_str() == "--bind" && all[at + 1].starts_with("/home/ada/")
+        });
+        assert_eq!(opened.count(), 1);
         assert_eq!(
             &all[all.len() - 5..],
             ["--sync-fd", "5", "--", "chrome", "--new-window"]
+        );
+    }
+
+    #[test]
+    fn what_is_kept_follows_where_the_session_says_the_folders_are() {
+        let said = |name: &str| {
+            let at = match name {
+                "HOME" => "/home/ada",
+                "XDG_CONFIG_HOME" => "/data/settings",
+                "XDG_STATE_HOME" => "relative",
+                _ => return None,
+            };
+            Some(OsString::from(at))
+        };
+        let guard = guard(Path::new("/usr/lib/colibrium"), said).unwrap();
+        let closed: Vec<_> = guard
+            .closed
+            .iter()
+            .map(|place| place.to_str().unwrap())
+            .collect();
+        assert_eq!(
+            closed,
+            [
+                "/usr/lib/colibrium",
+                "/usr/share/colibrium",
+                "/data/settings/colibrium",
+                "/home/ada/.local/state/colibrium",
+                "/home/ada/.local/share/colibrium",
+                "/data/settings/systemd",
+                "/data/settings/environment.d",
+            ]
+        );
+        assert_eq!(guard.open, [Path::new("/data/settings/colibrium/themes")]);
+        // With no folder of the person's known, nothing can be kept, and
+        // the program is not started.
+        assert_eq!(
+            super::guard(Path::new("/usr/lib/colibrium"), |_| None),
+            None
         );
     }
 

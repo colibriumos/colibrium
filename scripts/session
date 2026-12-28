@@ -1,6 +1,7 @@
 #!/bin/sh
-# The whole session. It runs from where it is installed, /opt/colibrium,
-# which belongs to root: no program the person runs can change the desktop.
+# The whole session. It runs from where it is installed,
+# /usr/lib/colibrium, which belongs to root: no program the person runs can
+# change the desktop.
 set -eu
 here=$(cd -P -- "$(dirname -- "$0")" && pwd)
 export XDG_SESSION_TYPE=wayland CLBR_HOME="$here"
@@ -19,7 +20,10 @@ if [ ! -e "$gtk" ]; then
     printf '[Settings]\ngtk-application-prefer-dark-theme=1\n' >"$gtk" || true
 fi
 trap 'systemctl --user stop "clbr-wallpaper*.service" 2>/dev/null || true' EXIT
-# What the compositor says is kept with the desktop's other state.
-state=${XDG_STATE_HOME:-$HOME/.local/state}/colibrium
-mkdir -p "$state"
-start-hyprland -- -c "$here/hyprland.lua" >"$state/hyprland.log" 2>&1
+. "$here/places"
+# Choices that an older desktop kept elsewhere come along, before anything
+# reads them.
+"$here/move-choices" >/dev/null || true
+# What the compositor says is kept with what this computer remembers.
+mkdir -p "$clbr_state"
+start-hyprland -- -c "$here/hyprland.lua" >"$clbr_state/hyprland.log" 2>&1

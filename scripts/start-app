@@ -10,12 +10,15 @@ at=${3:-0}
 case $name in *[!a-z0-9-]*) exit 2 ;; esac
 case $part in "" | popup | refresh) ;; *) exit 2 ;; esac
 case $at in *[!0-9]*) exit 2 ;; esac
-cd "${CLBR_HOME:-/opt/colibrium}"
-test -f "apps/$name/index.html"
+here=$(cd -P -- "$(dirname -- "$0")" && pwd)
+cd "$here"
+. "$here/places"
+apps=$clbr_shared/apps
+test -f "$apps/$name/index.html"
 # A panel, bar, corner or sign that is running is shown or hidden, a popup that is
 # open is closed, and a refresh that is running is left to finish. None is
 # started twice.
-if { [ -n "$part" ] || grep -Eq '"surface": *"(panel|bar|corner|sign)"' "apps/$name/app.json" 2>/dev/null; } &&
+if { [ -n "$part" ] || grep -Eq '"surface": *"(panel|bar|corner|sign)"' "$apps/$name/app.json" 2>/dev/null; } &&
     busctl --user call "dev.colibrium.app.$name${part:+.$part}" \
         "/dev/colibrium/app/$(printf %s "$name" | tr - _)${part:+/$part}" \
         org.gtk.Application Activate 'a{sv}' 0 >/dev/null 2>&1; then
@@ -29,11 +32,11 @@ systemd-run --user --collect -q --unit="$unit" \
     -E WAYLAND_DISPLAY ${DISPLAY:+-E DISPLAY} ${__EGL_VENDOR_LIBRARY_FILENAMES:+-E __EGL_VENDOR_LIBRARY_FILENAMES} \
     -E GDK_BACKEND=wayland -E GSK_RENDERER=gl -E "CLBR_NET=$net" \
     ${CLBR_WIFI_DEVICE:+-E CLBR_WIFI_DEVICE} ${CLBR_BLUETOOTH_ADAPTER:+-E CLBR_BLUETOOTH_ADAPTER} \
-    "$PWD/app" "$PWD/apps/$name" ${part:+"$part" "$at"}
+    "$here/app" "$apps/$name" ${part:+"$part" "$at"}
 # An app that lists sites gets a helper outside its sandbox to connect for it.
 # The helper stops with the app.
-grep -q '"network"' "apps/$name/app.json" 2>/dev/null || exit 0
+grep -q '"network"' "$apps/$name/app.json" 2>/dev/null || exit 0
 exec systemd-run --user --collect -q --unit="clbr-net-$name${part:+-$part}-$$" \
     -p NoNewPrivileges=yes -p "BindsTo=$unit.service" -p "After=$unit.service" \
     -p "ExecStopPost=/usr/bin/rm -f $net" \
-    "$PWD/net" "$PWD/apps/$name" "$net" "$unit.service"
+    "$here/net" "$apps/$name" "$net" "$unit.service"

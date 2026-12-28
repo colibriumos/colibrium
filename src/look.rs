@@ -18,8 +18,8 @@ use std::{
 pub const BASE: &str = include_str!("desktop.css");
 /// The folder of themes that comes with the desktop, beside its programs.
 pub const OURS: &str = "themes";
-/// The person's own themes, in their settings.
-pub const THEIRS: &str = "colibrium/themes";
+/// The person's own themes, a folder among their choices.
+pub const THEIRS: &str = "themes";
 /// The theme when none was chosen. It changes nothing.
 pub const USUAL: &str = "sheer";
 /// The most themes listed.
@@ -151,19 +151,13 @@ pub struct Drawn {
 }
 
 /// Where the person's choice is kept.
-pub fn state() -> Option<PathBuf> {
-    let state = std::env::var_os("XDG_STATE_HOME").map(PathBuf::from);
-    let state =
-        state.or_else(|| Some(PathBuf::from(std::env::var_os("HOME")?).join(".local/state")))?;
-    Some(state.join("colibrium/look"))
+pub fn choice() -> Option<PathBuf> {
+    crate::place::choice("look")
 }
 
 /// The person's own folder of themes.
 pub fn theirs() -> Option<PathBuf> {
-    let settings = std::env::var_os("XDG_CONFIG_HOME").map(PathBuf::from);
-    let settings =
-        settings.or_else(|| Some(PathBuf::from(std::env::var_os("HOME")?).join(".config")))?;
-    Some(settings.join(THEIRS))
+    crate::place::choice(THEIRS)
 }
 
 /// The look without its comments.
@@ -518,13 +512,11 @@ pub fn drawn(theme: &[Value], accent: Option<[u8; 3]>) -> Drawn {
 }
 
 /// The themes there are, and which the person chose. The desktop's own
-/// are in a folder beside its programs.
+/// come with it.
 pub fn all() -> (Vec<Theme>, Chosen) {
-    let ours = std::env::current_exe()
-        .ok()
-        .and_then(|home| Some(home.parent()?.join(OURS)));
+    let ours = crate::place::shared(OURS);
     let found = themes(&ours.unwrap_or_default(), theirs().as_deref());
-    let chosen = state().map(|state| chosen(&state)).unwrap_or_default();
+    let chosen = choice().map(|state| chosen(&state)).unwrap_or_default();
     (found, chosen)
 }
 

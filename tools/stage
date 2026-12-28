@@ -1,0 +1,62 @@
+#!/bin/sh
+# Lays the desktop's files out under a folder the way they are installed on
+# a computer. The package and the deploy to a test computer both use this,
+# so there is one list of what goes where.
+#
+#   tools/stage <folder> <built programs>   everything
+#   tools/stage --pages <folder>            only the apps, the themes and
+#                                           the wallpaper's page
+#
+#   usr/lib/colibrium     the programs and the scripts that start them
+#   usr/share/colibrium   what comes with them and is not run: the apps,
+#                         the themes, the pictures, the wallpaper's page
+set -eu
+root=$(cd -P -- "$(dirname -- "$0")/.." && pwd)
+pages=
+if [ "${1:-}" = --pages ]; then
+    pages=1
+    shift
+fi
+to=${1:?expected a folder to lay the files out in}
+built=${2:-}
+if [ -z "$pages" ] && [ ! -d "$built" ]; then
+    echo "usage: tools/stage <folder> <built programs>, or tools/stage --pages <folder>" >&2
+    exit 2
+fi
+mkdir -p "$to"
+to=$(cd -P -- "$to" && pwd)
+[ -z "$built" ] || built=$(cd -P -- "$built" && pwd)
+lib=$to/usr/lib/colibrium
+share=$to/usr/share/colibrium
+cd "$root"
+
+mkdir -p "$share/web"
+cp -R apps themes "$share/"
+cp web/index.html web/sky.css web/sky.js "$share/web/"
+
+if [ -z "$pages" ]; then
+    mkdir -p "$lib" "$share/backgrounds"
+    for program in wallpaper app net agent wrap lock shot keep clips; do
+        install -m755 "$built/$program" "$lib/"
+    done
+    for script in start-wallpaper start-app start-host start-agent start-lock start-idle start-shot start-clips session greet move-choices; do
+        install -m755 "scripts/$script" "$lib/"
+    done
+    # Read by the scripts and the compositor, and not run.
+    for read in places hyprland.lua greeter.lua; do
+        install -m644 "scripts/$read" "$lib/"
+    done
+    # The pictures that can go behind everything: every PNG in assets but the mark.
+    for picture in assets/*.png; do
+        [ "$picture" = assets/logo.png ] || install -m644 "$picture" "$share/backgrounds/"
+    done
+    # So that any login screen can start the session.
+    install -Dm644 packaging/colibrium.desktop "$to/usr/share/wayland-sessions/colibrium.desktop"
+    # The desktop's license, and those of what is built into its programs.
+    licenses=$to/usr/share/licenses/colibrium
+    install -Dm644 LICENSE "$licenses/LICENSE"
+    install -m644 assets/fonts/LICENSE-geist.txt "$licenses/LICENSE-geist.txt"
+    install -m644 assets/icons/LICENSE "$licenses/LICENSE-lucide.txt"
+    install -m644 src/LICENSE-lit.txt "$licenses/LICENSE-lit.txt"
+fi
+chmod -R u=rwX,go=rX "$to/usr"

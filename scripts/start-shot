@@ -6,9 +6,10 @@
 # something else is copied. Each press gets a service of its own, so the
 # one still holding a picture is not in the way of the next.
 set -eu
-cd "${CLBR_HOME:-/opt/colibrium}"
+here=$(cd -P -- "$(dirname -- "$0")" && pwd)
+cd "$here"
 exec systemd-run --user --collect -q --unit="clbr-shot-$$" \
     -E WAYLAND_DISPLAY \
     ${__EGL_VENDOR_LIBRARY_FILENAMES:+-E __EGL_VENDOR_LIBRARY_FILENAMES} \
     -E GDK_BACKEND=wayland -E GSK_RENDERER=gl \
-    "$PWD/shot"
+    "$here/shot"

@@ -36,9 +36,7 @@ pub struct Picture {
 /// Where the choice is kept: a link to the picture, which no deploy writes
 /// over.
 pub fn choice() -> Option<PathBuf> {
-    let state = std::env::var_os("XDG_STATE_HOME").map(PathBuf::from);
-    let state = state.or_else(|| Some(home()?.join(".local/state")))?;
-    Some(state.join("colibrium/background"))
+    crate::place::choice("background")
 }
 
 /// The person's own pictures.
@@ -48,9 +46,7 @@ pub fn theirs() -> Option<PathBuf> {
 
 /// Where small copies are kept, so each is made once.
 pub fn kept() -> Option<PathBuf> {
-    let cache = std::env::var_os("XDG_CACHE_HOME").map(PathBuf::from);
-    let cache = cache.or_else(|| Some(home()?.join(".cache")))?;
-    Some(cache.join("colibrium/backgrounds"))
+    crate::place::cache("backgrounds")
 }
 
 fn home() -> Option<PathBuf> {

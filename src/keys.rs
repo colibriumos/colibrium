@@ -9,7 +9,7 @@ use crate::{
     wifi::{Trouble, trouble},
 };
 use serde_json::{Value, json};
-use std::{env, fs, path::PathBuf};
+use std::{fs, path::PathBuf};
 
 /// The keys held with another, as Hyprland numbers them.
 const SHIFT: u32 = 1;
@@ -403,10 +403,7 @@ pub fn listed(binds: &str, kept: &Kept, named: impl Fn(&str) -> Option<String>) 
 }
 
 fn file() -> Option<PathBuf> {
-    let state = env::var_os("XDG_STATE_HOME")
-        .map(PathBuf::from)
-        .or_else(|| Some(PathBuf::from(env::var_os("HOME")?).join(".local/state")))?;
-    Some(state.join("colibrium/keys"))
+    crate::place::choice("keys")
 }
 
 /// What the person keeps, as the file has it.

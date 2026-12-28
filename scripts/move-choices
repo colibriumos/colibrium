@@ -1,0 +1,38 @@
+#!/bin/sh
+# The person's choices used to be kept with what the computer remembers, in
+# ~/.local/state/colibrium. They are now in ~/.config/colibrium, the one
+# folder that is worth a copy on another computer. This moves each that is
+# still in the old place, and says which it moved. Run again, it finds
+# nothing to move.
+#
+# A choice in the old place takes the place of anything by its name in the
+# new one. The desktop never wrote these names there before, and until the
+# desktop that moves them, any program could.
+#
+# The desktop itself used to be in /opt/colibrium, and a chosen picture of
+# its own is a link into that folder. Such a link is made again to the
+# picture of the same name where the desktop is now.
+set -eu
+here=$(cd -P -- "$(dirname -- "$0")" && pwd)
+. "$here/places"
+for name in look background idle keys; do
+    old=$clbr_state/$name
+    [ -e "$old" ] || [ -L "$old" ] || continue
+    mkdir -p "$clbr_choices"
+    rm -rf -- "${clbr_choices:?}/$name"
+    mv -- "$old" "$clbr_choices/$name"
+    echo "moved: $name"
+done
+picture=$clbr_choices/background
+if [ -L "$picture" ]; then
+    to=$(readlink -- "$picture")
+    case $to in
+    /opt/colibrium/backgrounds/*)
+        new=$clbr_shared/backgrounds/${to##*/}
+        if [ "$new" != "$to" ] && [ -f "$new" ]; then
+            ln -sfn -- "$new" "$picture"
+            echo "moved: the link to the picture"
+        fi
+        ;;
+    esac
+fi

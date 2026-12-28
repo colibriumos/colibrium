@@ -2,14 +2,14 @@
 //! after a time with no keys and no pointer. And whether the person has
 //! asked for none of that, for now.
 //!
-//! The times are kept with the desktop's other state, one to a line, in
+//! The times are kept with the person's other choices, one to a line, in
 //! seconds: `lock 300`. Nought is never. Being kept awake is a file that
 //! lasts only as long as the login, so a computer that starts again locks
 //! by itself again. `scripts/start-idle` reads both and starts the
 //! system's idle service with them.
 use serde_json::{Value, json};
 use std::{
-    env, fs, io,
+    fs, io,
     path::{Path, PathBuf},
 };
 
@@ -112,18 +112,15 @@ pub fn change(now: &Rest, input: &Value) -> Result<Rest, &'static str> {
     }
 }
 
-/// Where the times are kept.
-pub fn state() -> Option<PathBuf> {
-    let state = env::var_os("XDG_STATE_HOME")
-        .map(PathBuf::from)
-        .or_else(|| Some(PathBuf::from(env::var_os("HOME")?).join(".local/state")))?;
-    Some(state.join("colibrium/idle"))
+/// Where the times are kept, with the person's other choices.
+pub fn choice() -> Option<PathBuf> {
+    crate::place::choice("idle")
 }
 
 /// The folder that lasts as long as the login. The file `awake` in it says
 /// the computer is kept awake, and the idle service's settings are there.
 pub fn run() -> Option<PathBuf> {
-    Some(PathBuf::from(env::var_os("XDG_RUNTIME_DIR")?).join("clbr-idle"))
+    crate::place::run("idle")
 }
 
 /// What holds in these two places.
@@ -135,7 +132,7 @@ pub fn held(state: &Path, run: &Path) -> Rest {
 
 /// What holds now.
 pub fn now() -> Rest {
-    match (state(), run()) {
+    match (choice(), run()) {
         (Some(state), Some(run)) => held(&state, &run),
         _ => Rest::default(),
     }
@@ -161,6 +158,7 @@ pub fn keep(state: &Path, run: &Path, rest: &Rest) -> io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::env;
 
     #[test]
     fn the_usual_times_hold_until_the_person_sets_others() {

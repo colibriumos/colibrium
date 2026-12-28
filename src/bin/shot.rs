@@ -306,8 +306,7 @@ fn finish(picture: &Picture, area: Area) {
             &format!("It could not be written to your pictures: {why}."),
         ),
     }
-    let keep = env::current_exe().ok();
-    let keep = keep.and_then(|this| Some(this.parent()?.join("keep")));
+    let keep = colibrium::place::programs().map(|programs| programs.join("keep"));
     let (Ok(held), Some(keep)) = (held, keep) else {
         return;
     };

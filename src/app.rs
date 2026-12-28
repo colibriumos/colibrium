@@ -3,7 +3,7 @@
 use crate::{
     access::{self, Refusal, State, Store, Surface, Verdict},
     background, bluetooth, bus, clips, displays, hyprland, icons, idle, items, jobs, keys, look,
-    net, notes, packages, power, programs, running, sound, surface, system, wifi, wrap,
+    net, notes, packages, place, power, programs, running, sound, surface, system, wifi, wrap,
 };
 use gtk::{gio, glib, prelude::*};
 use serde_json::{Value, json};
@@ -103,7 +103,7 @@ pub(crate) fn follow_look(view: &WebView) {
         shown.push(view.downgrade());
     });
     let watched = DRESSED.with_borrow(Option::is_some);
-    let Some(folder) = look::state().and_then(|state| Some(state.parent()?.to_owned())) else {
+    let Some(folder) = look::choice().and_then(|state| Some(state.parent()?.to_owned())) else {
         return;
     };
     if watched || fs::create_dir_all(&folder).is_err() {
@@ -136,7 +136,7 @@ pub(crate) fn follow_look(view: &WebView) {
 /// compositor and other programs are given it again. The desktop's host
 /// does this, since it runs for the whole session.
 pub fn keep_dressed() {
-    let Some(folder) = look::state().and_then(|state| Some(state.parent()?.to_owned())) else {
+    let Some(folder) = look::choice().and_then(|state| Some(state.parent()?.to_owned())) else {
         return;
     };
     if fs::create_dir_all(&folder).is_err() {
@@ -1284,8 +1284,7 @@ impl Desk {
     /// The pictures that can go behind everything, and where the desktop
     /// keeps the person's choice of one.
     fn backgrounds() -> Option<(Vec<background::Picture>, PathBuf, PathBuf)> {
-        let home = std::env::current_exe().ok()?;
-        let ours = home.parent()?.join(background::OURS);
+        let ours = place::shared(background::OURS)?;
         let theirs = background::theirs();
         let found = background::pictures(&ours, theirs.as_deref());
         Some((found, background::choice()?, ours))
@@ -1497,9 +1496,7 @@ impl Desk {
             false => {
                 let run = std::env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from);
                 let mine = wrap::folder(&run.filter(|run| run.is_absolute()).ok_or(failed)?, &unit);
-                let wrapper = std::env::current_exe()
-                    .map_err(|_| failed)?
-                    .with_file_name("wrap");
+                let wrapper = place::programs().ok_or(failed)?.join("wrap");
                 // The folder is written into a line the service manager reads.
                 let plain =
                     |b: u8| b.is_ascii_alphanumeric() || matches!(b, b'/' | b'-' | b'_' | b'.');
@@ -1832,7 +1829,7 @@ impl Desk {
             return;
         }
         let folders = [
-            idle::state().and_then(|state| Some(state.parent()?.to_owned())),
+            idle::choice().and_then(|state| Some(state.parent()?.to_owned())),
             idle::run(),
         ];
         for folder in folders.into_iter().flatten() {
@@ -1904,11 +1901,7 @@ impl Desk {
         if !valid(app) || !self.apps().join(app).join("index.html").is_file() {
             return Err("No app is installed under that name.");
         }
-        let home = std::env::current_exe().ok();
-        let home = home
-            .as_deref()
-            .and_then(Path::parent)
-            .ok_or("The desktop is not installed.")?;
+        let home = place::programs().ok_or("The desktop is not installed.")?;
         let started = std::process::Command::new(home.join(START))
             .arg(app)
             .args(part)
@@ -2805,8 +2798,7 @@ impl Desk {
                 }
             }
             "clips.paste" => {
-                let home = std::env::current_exe().ok();
-                let home = home.as_deref().and_then(Path::parent).map(Path::to_owned);
+                let home = place::programs();
                 let (Some(home), Some(dir)) = (home, clips::dir()) else {
                     let message = "The desktop is not installed.";
                     return refuse(request, 500, "OperationError", message);
@@ -2854,9 +2846,8 @@ impl Desk {
                     Ok(next) => next,
                     Err(why) => return refuse(request, 400, "TypeError", why),
                 };
-                let home = std::env::current_exe().ok();
-                let home = home.as_deref().and_then(Path::parent).map(Path::to_owned);
-                let (Some(home), Some(state), Some(run)) = (home, idle::state(), idle::run())
+                let home = place::programs();
+                let (Some(home), Some(state), Some(run)) = (home, idle::choice(), idle::run())
                 else {
                     let message = "The desktop is not installed.";
                     return refuse(request, 500, "OperationError", message);
@@ -2891,8 +2882,7 @@ impl Desk {
                         or \"off\".";
                     return refuse(request, 400, "TypeError", message);
                 };
-                let home = std::env::current_exe().ok();
-                let Some(home) = home.as_deref().and_then(Path::parent).map(Path::to_owned) else {
+                let Some(home) = place::programs() else {
                     let message = "The desktop is not installed.";
                     return refuse(request, 500, "OperationError", message);
                 };
@@ -2966,16 +2956,16 @@ impl Desk {
             "background.set" => {
                 // The page names one of the pictures listed. It never names a file.
                 let id = input["id"].as_str().unwrap_or_default();
-                let found = Self::backgrounds().and_then(|(found, choice, ours)| {
+                let found = Self::backgrounds().and_then(|(found, choice, _)| {
                     let picture = found.into_iter().find(|picture| picture.id == id)?;
-                    Some((picture, choice, ours))
+                    Some((picture, choice))
                 });
-                let Some((picture, choice, ours)) = found else {
+                let Some((picture, choice)) = found else {
                     let message = "There is no picture of that name.";
                     return refuse(request, 404, "NotFoundError", message);
                 };
                 let shown = background::choose(&choice, &picture.file).and_then(|()| {
-                    let home = ours.parent().ok_or(std::io::ErrorKind::NotFound)?;
+                    let home = place::programs().ok_or(std::io::ErrorKind::NotFound)?;
                     let show = std::process::Command::new(home.join(background::SHOW))
                         .env("CLBR_HOME", home)
                         .spawn();
@@ -3089,7 +3079,7 @@ impl Desk {
                 if input.get("theme").is_none() && input.get("accent").is_none() {
                     return wrong("Expected a theme, an accent, or both.");
                 }
-                match look::state().map(|state| look::keep(&state, &chosen)) {
+                match look::choice().map(|state| look::keep(&state, &chosen)) {
                     Some(Ok(())) => {
                         dress();
                         answer(request, json!({}));

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Runs the desktop in a window on this machine, for design work.
+# Runs the desktop in a window on this machine, for design work. Its
+# programs, scripts, apps and pictures are all in one folder, target/desktop.
 # Nothing measured here says anything about the NUC.
 #
 #   scripts/local                 open it as a window
@@ -30,6 +31,7 @@ if [[ ${1:-} == run ]]; then
         export __EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/50_mesa.json
     fi
     trap 'systemctl --user stop "clbr-*.service" 2>/dev/null || true' EXIT
+    "$home/move-choices" >/dev/null || true
     # HYPRLAND_NO_SD_VARS: the outer session's services keep their own display.
     CLBR_HOME=$home CLBR_MOD=${MOD:-ALT} CLBR_TERMINAL=${TERMINAL_COMMAND:-foot} HYPRLAND_NO_SD_VARS=1 \
         start-hyprland -- -c "$home/hyprland.lua" >"$home/hyprland.log" 2>&1
@@ -39,7 +41,7 @@ fi
 cargo build --locked --release --features web --bin wallpaper --bin app --bin net --bin agent --bin wrap --bin lock --bin shot --bin keep --bin clips
 mkdir -p "$home"
 # Replace files in one step, so a running copy is never written over.
-for file in scripts/{start-app,start-host,start-agent,start-clips,start-lock,start-shot,start-wallpaper,hyprland.lua} target/release/{agent,app,clips,keep,lock,net,shot,wallpaper,wrap}; do
+for file in scripts/{start-app,start-host,start-agent,start-clips,start-lock,start-shot,start-wallpaper,places,move-choices,hyprland.lua} target/release/{agent,app,clips,keep,lock,net,shot,wallpaper,wrap}; do
     cp "$file" "$home/.new" && mv "$home/.new" "$home/$(basename "$file")"
 done
 # The pictures that can go behind everything: every PNG in assets but the mark.

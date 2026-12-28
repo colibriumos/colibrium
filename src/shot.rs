@@ -165,8 +165,7 @@ pub fn keep(folder: &Path, when: &str, png: &[u8]) -> io::Result<PathBuf> {
 /// Held while the person chooses, so the keys pressed twice show one
 /// screen to choose on. `None` when another is choosing already.
 pub fn alone() -> Option<fs::File> {
-    let run = PathBuf::from(env::var_os("XDG_RUNTIME_DIR")?);
-    let held = fs::File::create(run.join("clbr-shot.lock")).ok()?;
+    let held = fs::File::create(crate::place::run("shot.lock")?).ok()?;
     // SAFETY: the descriptor is open for as long as `held` lives.
     let taken = unsafe { libc::flock(held.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) };
     (taken == 0).then_some(held)

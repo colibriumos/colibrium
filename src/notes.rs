@@ -3,7 +3,7 @@
 //! them reads here. Pages pass nothing to each other.
 use serde_json::{Value, json};
 use std::{
-    env, fs, io,
+    fs, io,
     os::unix::fs::{DirBuilderExt, PermissionsExt},
     path::{Path, PathBuf},
     sync::atomic::{AtomicU32, Ordering},
@@ -21,8 +21,7 @@ const BODY: usize = 400;
 
 /// Where this user's notifications are kept while they are signed in.
 pub fn dir() -> Option<PathBuf> {
-    let runtime = env::var_os("XDG_RUNTIME_DIR")?;
-    Some(PathBuf::from(runtime).join("clbr-notifications"))
+    crate::place::run("notifications")
 }
 
 /// Makes the folder if it is not there. Only this user can look inside.
@@ -158,6 +157,7 @@ pub fn dismiss(dir: &Path, id: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::env;
 
     fn dir(name: &str) -> PathBuf {
         let dir = env::temp_dir().join(format!("clbr-notes-{name}-{}", std::process::id()));

@@ -45,6 +45,8 @@ pub mod packages;
 #[cfg(feature = "web")]
 pub mod pam;
 #[cfg(feature = "web")]
+pub mod place;
+#[cfg(feature = "web")]
 pub mod polkit;
 #[cfg(feature = "web")]
 pub mod power;

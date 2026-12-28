@@ -418,7 +418,7 @@ fn made(out: &Path, package: &str) -> Option<PathBuf> {
 fn folder(base: &str) -> Option<PathBuf> {
     let moment = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);
     let name = format!("{base}-{}", moment.map_or(0, |since| since.as_millis()));
-    let folder = glib::user_cache_dir().join("colibrium/build").join(name);
+    let folder = crate::place::cache("build")?.join(name);
     fs::create_dir_all(&folder).ok()?;
     fs::set_permissions(&folder, fs::Permissions::from_mode(0o700)).ok()?;
     for part in PARTS {
@@ -895,8 +895,13 @@ pub async fn build(
 
 /// Clears the folders of builds that an agent which stopped left behind.
 pub fn clear_all() {
-    let builds = glib::user_cache_dir().join("colibrium/build");
-    for entry in fs::read_dir(builds).into_iter().flatten().flatten() {
+    let builds = crate::place::cache("build");
+    for entry in builds
+        .into_iter()
+        .flat_map(fs::read_dir)
+        .flatten()
+        .flatten()
+    {
         clear(&entry.path());
     }
 }

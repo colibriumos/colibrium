@@ -1,15 +1,26 @@
--- The test computer runs this as its whole session, from /opt/colibrium,
+-- A computer runs this as its whole session, from /usr/lib/colibrium,
 -- which belongs to root. "make local" runs it in a window on a development
 -- machine, with its own files, modifier key and terminal.
-local home = os.getenv("CLBR_HOME") or "/opt/colibrium"
+local home = os.getenv("CLBR_HOME") or "/usr/lib/colibrium"
 local mod = os.getenv("CLBR_MOD") or "SUPER"
 local terminal = os.getenv("CLBR_TERMINAL") or "ghostty --font-size=18"
 
 hl.monitor({ output = "", mode = "3840x2160@60", position = "auto", scale = 1 })
+-- Where the desktop keeps what is the person's: what they chose, and what
+-- this computer remembers. The programs name the same folders in
+-- src/place.rs. Only a whole path from the session counts.
+local function ours(said, usual)
+    local folder = os.getenv(said)
+    if not folder or folder:sub(1, 1) ~= "/" then
+        folder = os.getenv("HOME") .. usual
+    end
+    return folder .. "/colibrium"
+end
+local choices = ours("XDG_CONFIG_HOME", "/.config")
+local state = ours("XDG_STATE_HOME", "/.local/state")
 -- What the person chose in Display, one monitor to a line: its description,
 -- mode, place, scale and turn. The lines are read as text, never run.
-local state = os.getenv("XDG_STATE_HOME") or (os.getenv("HOME") .. "/.local/state")
-local chosen = io.open(state .. "/colibrium/displays")
+local chosen = io.open(state .. "/displays")
 if chosen then
     for line in chosen:lines() do
         local monitor, mode, position, scale, turned =
@@ -259,7 +270,7 @@ local function usable(keys)
     return type(keys) == "string" and keys:match("^[A-Z]+[A-Za-z0-9_: +]*$") ~= nil and #keys <= 60
 end
 local kept = {}
-local added = io.open(state .. "/colibrium/keys")
+local added = io.open(choices .. "/keys")
 if added then
     for line in added:lines() do
         local keys, rest = line:match("^([^\t]+)\t([^\t]+)$")

@@ -6,7 +6,7 @@
 //! of them by the id the desktop listed.
 use serde_json::{Value, json};
 use std::{
-    env, fs, io,
+    fs, io,
     os::unix::fs::{DirBuilderExt, PermissionsExt},
     path::{Path, PathBuf},
     process::Command,
@@ -76,8 +76,7 @@ pub fn wanted(offered: &[String]) -> Option<(Kind, &'static str)> {
 
 /// Where this user's copies are kept while they are logged in.
 pub fn dir() -> Option<PathBuf> {
-    let runtime = env::var_os("XDG_RUNTIME_DIR")?;
-    Some(PathBuf::from(runtime).join("clbr-clips"))
+    crate::place::run("clips")
 }
 
 /// Makes the folder if it is not there. Only this user can look inside.
@@ -329,6 +328,7 @@ pub fn hold(dir: &Path, id: &str, home: &Path) -> Result<(), &'static str> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::env;
 
     fn folder(name: &str) -> PathBuf {
         let dir = env::temp_dir().join(format!("clbr-clips-{name}-{}", std::process::id()));

@@ -21,11 +21,7 @@ fn reload(view: &WebView, dir: &Path) {
 }
 
 fn watch(view: &WebView) -> gio::FileMonitor {
-    let dir = std::env::current_exe()
-        .unwrap()
-        .parent()
-        .unwrap()
-        .join("web");
+    let dir = colibrium::place::shared("web").unwrap();
     reload(view, &dir);
     let view = view.downgrade();
     surface::watch(&dir.clone(), move || {

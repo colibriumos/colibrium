@@ -2,7 +2,7 @@
 use crate::{app, icons, items, net};
 use serde_json::{Map, Value, json};
 use std::{
-    env, fs, io,
+    fs, io,
     path::{Path, PathBuf},
 };
 
@@ -457,10 +457,7 @@ impl Store {
 
     /// Where the desktop keeps answers for this user.
     pub fn user() -> Option<Store> {
-        let state = env::var_os("XDG_STATE_HOME")
-            .map(PathBuf::from)
-            .or_else(|| Some(PathBuf::from(env::var_os("HOME")?).join(".local/state")))?;
-        Some(Store(state.join("colibrium/access")))
+        Some(Store(crate::place::state("access")?))
     }
 
     pub fn dir(&self) -> &Path {
@@ -622,6 +619,7 @@ pub enum Refusal {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::env;
 
     fn store(name: &str) -> Store {
         let dir = env::temp_dir().join(format!("clbr-access-{name}-{}", std::process::id()));

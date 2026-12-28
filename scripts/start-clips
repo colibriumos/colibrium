@@ -4,9 +4,10 @@
 # is the desktop's own and hears of every copy from the compositor, which no
 # app and no program held apart can. Started again if it stops.
 set -eu
-cd "${CLBR_HOME:-/opt/colibrium}"
+here=$(cd -P -- "$(dirname -- "$0")" && pwd)
+cd "$here"
 systemctl --user stop clbr-clips.service 2>/dev/null || true
 systemctl --user reset-failed clbr-clips.service 2>/dev/null || true
 exec systemd-run --user --collect -q --unit=clbr-clips \
     -p Restart=on-failure -E WAYLAND_DISPLAY \
-    "$PWD/clips"
+    "$here/clips"

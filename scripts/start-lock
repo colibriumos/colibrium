@@ -7,7 +7,8 @@
 # started again and the screen stays locked. The session's number lets
 # `loginctl unlock-session` open it for whoever looks after the computer.
 set -eu
-cd "${CLBR_HOME:-/opt/colibrium}"
+here=$(cd -P -- "$(dirname -- "$0")" && pwd)
+cd "$here"
 systemctl --user is-active -q clbr-lock.service && exit 0
 # Started from an app's service, the session's number is not in the
 # environment. The system knows which session the person's screen is.
@@ -16,4 +17,4 @@ exec systemd-run --user --collect -q --unit=clbr-lock \
     -p Restart=on-failure \
     -E WAYLAND_DISPLAY ${__EGL_VENDOR_LIBRARY_FILENAMES:+-E __EGL_VENDOR_LIBRARY_FILENAMES} \
     -E GDK_BACKEND=wayland -E GSK_RENDERER=gl ${session:+-E "XDG_SESSION_ID=$session"} \
-    "$PWD/lock"
+    "$here/lock"

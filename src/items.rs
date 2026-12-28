@@ -9,7 +9,7 @@ use crate::{
 use gtk::glib;
 use serde_json::{Value, json};
 use std::{
-    env, fs, io,
+    fs, io,
     os::unix::fs::{DirBuilderExt, PermissionsExt},
     path::{Path, PathBuf},
 };
@@ -21,7 +21,7 @@ const ICON: u64 = 32 * 1024;
 
 /// Where the texts apps have set are kept while this user is signed in.
 pub fn dir() -> Option<PathBuf> {
-    Some(PathBuf::from(env::var_os("XDG_RUNTIME_DIR")?).join("clbr-bar"))
+    crate::place::run("bar")
 }
 
 /// Makes the folder if it is not there. Only this user can look inside.
@@ -230,6 +230,7 @@ pub fn press(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::env;
 
     fn dir(name: &str) -> PathBuf {
         let dir = env::temp_dir().join(format!("clbr-items-{name}-{}", std::process::id()));

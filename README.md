@@ -82,19 +82,25 @@ smallest. Saved edits reload at once.
 
 ## Try it
 
-It is built on one computer and copied to another over SSH:
+On Arch Linux it is a package, made from this tree:
+
+```sh
+make package
+sudo pacman -U packaging/colibrium-*.pkg.tar.zst
+```
+
+Installing it installs what the desktop needs:
+[packaging/PKGBUILD](packaging/PKGBUILD) names every package. It adds
+an entry, Colibrium, for login screens that list sessions. The programs
+go to `/usr/lib/colibrium` and the apps, themes and pictures to
+`/usr/share/colibrium`.
+
+While working on it, the same files are copied to a test computer over
+SSH, which asks once for the `sudo` password there:
 
 ```sh
 make web-deploy HOST=user@host
 ```
-
-The other computer needs Arch Linux and these packages: `hyprland`,
-`webkitgtk-6.0`, `gtk4-layer-shell`, `greetd`, `plymouth`, `hypridle`,
-`grim`, `mesa`, `xorg-xrdb`, `swaybg`, `qt5-wayland`, `ttf-dejavu`,
-`archlinux-appstream-data`, `papirus-icon-theme`, `ghostty`, `pipewire`,
-`pipewire-pulse`, `pipewire-alsa`, `wireplumber`, `ddcutil`, `libpulse`,
-`bluez` and `networkmanager`. The files go to `/opt/colibrium` and
-belong to root, so the deploy asks once for the `sudo` password there.
 
 `make local` runs the same desktop in a window on a computer that
 already runs Hyprland, with **Alt** as its key. It needs `webkitgtk-6.0`

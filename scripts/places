@@ -1,0 +1,25 @@
+# Where the desktop's files are, for the scripts. The programs name the
+# same folders in src/place.rs, and hyprland.lua does at its top. A script
+# sets "here" to its own folder, reads this with "." and does not run it.
+#
+#   clbr_shared    what comes with the desktop and is not run: its apps,
+#                  themes and pictures. Installed, the programs are in
+#                  /usr/lib/colibrium and these in /usr/share/colibrium.
+#                  Anywhere else both are one folder.
+#   clbr_choices   ~/.config/colibrium        what the person chose
+#   clbr_state     ~/.local/state/colibrium   what this computer remembers
+#
+# The session may say where each of the person's folders is. Only a whole
+# path counts: anything else is taken as not said.
+case ${here:?} in
+*/lib/colibrium) clbr_shared=${here%/lib/colibrium}/share/colibrium ;;
+*) clbr_shared=$here ;;
+esac
+clbr_theirs() {
+    case $1 in
+    /*) printf '%s\n' "$1" ;;
+    *) printf '%s\n' "${HOME:?}/$2" ;;
+    esac
+}
+clbr_choices=$(clbr_theirs "${XDG_CONFIG_HOME:-}" .config)/colibrium
+clbr_state=$(clbr_theirs "${XDG_STATE_HOME:-}" .local/state)/colibrium

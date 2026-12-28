@@ -277,8 +277,7 @@ impl Screen {
     /// The picture behind the screen: the one the person chose, or at a
     /// login the desktop's usual one.
     fn picture() -> Option<PathBuf> {
-        let home = std::env::current_exe().ok()?;
-        let ours = home.parent()?.join(background::OURS);
+        let ours = crate::place::shared(background::OURS)?;
         let found = background::pictures(&ours, background::theirs().as_deref());
         let choice = background::choice()?;
         Some(background::chosen(&found, &choice, &ours)?.file.clone())
