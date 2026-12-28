@@ -1,0 +1,29 @@
+/* Black and white and nothing else. Solid black sheets, white hairlines, thin type and a black bar. */
+:root {
+  --ground: #000000;
+  --ink: #f4f4f4;
+  --quiet: rgb(255 255 255 / .56);
+  --accent: #f4f4f4;
+  --on-accent: #000000;
+  --glint: #ffffff;
+  --good: #dcdcdc;
+  --warn: #ffffff;
+  --danger: #ffffff;
+
+  --weight: 300;
+  --knob-on: #000000;
+
+  /* No glass. A window is black, with a white hairline round a card, and nothing behind it is blurred. */
+  --glass-blur: 0px;
+  --glass-tint: #000000;
+  --glass-edge: rgb(255 255 255 / .2);
+  --glass: #000000;
+  --glass-side: #000000;
+
+  /* The bar is one black band from edge to edge, with a white hairline under it. */
+  --bar-fill: none;
+  --bar-edge: none;
+  --bar-band: #000000;
+  --bar-band-edge: inset 0 -1px 0 rgb(255 255 255 / .2);
+  --bar-room: 0px 8px;
+}

@@ -1,0 +1,224 @@
+/* Five looks over the same pieces. Each sets the variables in kit.css and
+   adds the few rules that make it itself. */
+
+/* ═══════════════ 1. Today: what the desktop has now, as near as a page gets ═══════════════ */
+[data-look="today"] {
+  --font: "Adwaita Sans", "Inter", "Noto Sans", sans-serif;
+  --mono: "JetBrainsMono Nerd Font", "JetBrains Mono", "DejaVu Sans Mono", monospace;
+  --ground: #0c0c0d; --raised: #18181a; --line: #303034; --ink: #f6efe2; --quiet: #9c9ca3;
+  --accent: #fa472e; --on-accent: #2a172a; --good: #7fcb8f; --warn: #fac01f; --danger: #ff5347;
+  --fill: color-mix(in oklab, var(--ink) 13%, var(--raised)); --fill-hover: color-mix(in oklab, var(--ink) 22%, var(--raised));
+
+  --blur: blur(22px) saturate(1.5);
+  --r-tile: 20px; --r-card: 1.1rem; --r-control: .6rem; --r-pop: 26px;
+  --gap: .65rem; --pad: 1.75rem; --row: 3.3rem; --control: 2.3rem;
+
+  --bar-h: 48px; --bar-bg: color-mix(in oklab, var(--ground) 62%, transparent); --bar-edge: 1px solid color-mix(in oklab, var(--ink) 14%, transparent);
+  --tile-bg: linear-gradient(140deg, rgb(255 255 255 / .13), transparent 42%), color-mix(in oklab, var(--ground) 52%, transparent);
+  --tile-edge: 2px solid color-mix(in oklab, var(--ink) 16%, transparent); --tile-focus: #fa472ecc;
+  --side-bg: color-mix(in oklab, var(--ink) 4%, transparent); --side-edge: 1px solid color-mix(in oklab, var(--ink) 24%, transparent);
+  --head-font: 600 1rem var(--font);
+  --panel-bg: var(--tile-bg); --panel-edge: 1px solid color-mix(in oklab, var(--ink) 24%, transparent);
+  --panel-shadow: 0 1.2rem 3rem rgb(0 0 0 / .38);
+  --pop-top: calc(var(--bar-h) + 8px);
+  --sw-w: 2.6rem; --sw-h: 1.45rem; --thumb: var(--ink);
+}
+
+/* ═══════════════ 2. Liquid: glass, soft and airy. The wallpaper carries the colour. ═══════════════ */
+[data-look="liquid"] {
+  --font: "Geist", sans-serif; --mono: "Geist Mono", monospace; --strong: 600;
+  --ground: #101014; --raised: rgb(255 255 255 / .065); --line: rgb(255 255 255 / .09);
+  --ink: #f5f5f7; --quiet: rgb(235 235 245 / .62);
+  --accent: #ff5a3d; --on-accent: #fff; --good: #62d38a; --warn: #ffcf4a; --danger: #ff6b61; --focus: #ffd9a8;
+  --fill: rgb(255 255 255 / .11); --fill-hover: rgb(255 255 255 / .19);
+
+  --blur: blur(44px) saturate(1.9); --blur-strong: blur(60px) saturate(2);
+  --r-tile: 24px; --r-card: 18px; --r-control: 999px; --r-pop: 28px; --r-menu: 16px; --r-key: .45rem; --r-app: 30%;
+  --gap: .8rem; --pad: 1.6rem 1.8rem; --row: 3.5rem; --control: 2.15rem; --space: 1.9rem;
+
+  /* Light caught on the top edge of each sheet of glass. */
+  --lit: inset 0 1px 0 rgb(255 255 255 / .28), inset 0 0 0 1px rgb(255 255 255 / .07);
+  --glass: linear-gradient(180deg, rgb(255 255 255 / .13), rgb(255 255 255 / .04) 38%), rgb(30 30 36 / .5);
+
+  --bar-h: 2.5rem; --bar-inset: .6rem .8rem 0; --bar-bg: none; --bar-pad: 0; --bar-control: 1.9rem; --bar-items-gap: .15rem;
+  --space-on: #fff; --space-on-ink: #17171a;
+  --tile-bg: var(--glass); --tile-edge: 0; --tile-shadow: var(--lit), 0 24px 70px rgb(0 0 0 / .34);
+  --side-w: 13rem; --side-margin: .6rem 0 .6rem .6rem; --side-r: 18px; --side-bg: rgb(255 255 255 / .06);
+  --side-shadow: inset 0 1px 0 rgb(255 255 255 / .16); --side-control-r: 11px; --side-on: rgb(255 255 255 / .17);
+  --head-h: 4rem; --head-pad: 0 1.8rem; --head-font: 600 1.25rem var(--font); --head-track: -.02em;
+  --label-font: 500 .84rem var(--font);
+  --btn-weight: 500; --btn-pad: 1.05rem; --primary-shadow: inset 0 1px 0 rgb(255 255 255 / .35), 0 6px 18px rgb(255 90 61 / .35);
+  --choice-on: rgb(255 255 255 / .22); --choice-on-shadow: inset 0 1px 0 rgb(255 255 255 / .25), 0 2px 8px rgb(0 0 0 / .25);
+  --field-bg: rgb(0 0 0 / .22); --field-edge: 1px solid rgb(255 255 255 / .1);
+  --sw-w: 2.95rem; --sw-h: 1.7rem; --sw-in: .14rem; --sw-thumb-w: 1.42rem; --sw-thumb-h: 1.42rem; --sw-off: rgb(120 120 128 / .4);
+  --sw-thumb: #fff; --sw-thumb-shadow: 0 2px 6px rgb(0 0 0 / .35);
+  --track-h: .42rem; --track-off: rgb(255 255 255 / .16); --thumb: #fff; --thumb-w: 1.7rem; --thumb-h: 1.12rem; --thumb-r: 1rem;
+  --thumb-shadow: 0 2px 8px rgb(0 0 0 / .4), 0 0 0 .5px rgb(0 0 0 / .2);
+  --panel-bg: var(--glass); --panel-edge: 0; --panel-shadow: var(--lit), 0 30px 80px rgb(0 0 0 / .45);
+  --pop-top: calc(var(--bar-h) + 1.15rem);
+  --pick: rgb(255 255 255 / .16); --pick-shadow: inset 0 1px 0 rgb(255 255 255 / .18);
+  --list-rule: 0; --list-r: 16px; --list-pad: .75rem .8rem; --list-gap: .1rem; --app-shadow: 0 4px 12px rgb(0 0 0 / .25);
+  --key-bg: rgb(255 255 255 / .1); --display-font: 600 2.1rem/1.1 var(--font);
+  --tick-edge: 1px solid rgb(255 255 255 / .22); --tick-r: .35rem;
+}
+/* The bar is three capsules of glass, not a strip. */
+[data-look="liquid"] .bar-part {
+  padding: 0 .35rem; background: var(--glass); border-radius: 999px; box-shadow: var(--lit), 0 8px 24px rgb(0 0 0 / .25);
+  -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur);
+}
+[data-look="liquid"] .bar .spaces { justify-self: start; }
+[data-look="liquid"] .bar .items { justify-self: end; padding-right: .9rem; }
+[data-look="liquid"] .bar .clock { padding: 0 1rem; }
+[data-look="liquid"] .list > li:hover { background: rgb(255 255 255 / .06); }
+
+/* ═══════════════ 3. Console: crisp, dense and exact. Lines, not shadows. ═══════════════ */
+[data-look="console"] {
+  --font: "IBM Plex Sans", sans-serif; --mono: "IBM Plex Mono", monospace; --size: .92rem; --small: .8rem; --strong: 600;
+  --ground: #0b0c0d; --raised: transparent; --line: #25272b; --ink: #e9e7e1; --quiet: #8d9096;
+  --accent: #fa472e; --on-accent: #0b0c0d; --good: #8fd694; --warn: #f2c14e; --danger: #ff6a5c; --focus: #e9e7e1;
+  --fill: #1a1c1f; --fill-hover: #25282c;
+  --veil: rgb(8 9 10 / .62);
+
+  --r-tile: 4px; --r-card: 3px; --r-control: 2px; --r-pop: 4px; --r-key: 2px; --r-tag: 2px; --r-app: 3px;
+  --gap: 6px; --pad: 1rem 1.2rem; --row: 2.55rem; --control: 1.9rem; --space: 1.3rem; --row-pad: .3rem; --rows-pad: .85rem;
+
+  --bar-h: 2rem; --bar-bg: #0b0c0d; --bar-edge: 1px solid var(--line); --bar-pad: .3rem; --bar-size: .8rem; --bar-control: 1.5rem; --bar-gap: 0;
+  --space-on: none; --space-on-ink: var(--ink);
+  --tile-bg: #0f1012f5; --tile-edge: 1px solid #2b2d31; --tile-focus: var(--accent);
+  --side-w: 11.5rem; --side-pad: .5rem 0; --side-bg: #0b0c0d; --side-edge: 1px solid var(--line); --side-gap: 0; --side-control: 1.95rem; --side-control-r: 0;
+  --side-on: #17191c;
+  --head-h: 2.5rem; --head-pad: 0 1.2rem; --head-edge: 1px solid var(--line); --head-font: 500 .86rem var(--mono);
+  --label-font: 400 .78rem var(--mono); --label-in: 0;
+  --raised-edge: 1px solid var(--line);
+  --btn-edge: 1px solid #34373c; --btn-pad: .8rem; --btn-weight: 500; --primary-weight: 600;
+  --choice-bg: none; --choice-edge: 1px solid #34373c; --choice-pad: 2px; --choice-gap: 0; --choice-on: var(--ink); --choice-on-ink: #0b0c0d;
+  --field-bg: #0b0c0d; --field-edge: 1px solid #34373c;
+  --sw-w: 2.3rem; --sw-h: 1.2rem; --sw-r: 2px; --sw-in: 2px; --sw-thumb-w: .9rem; --sw-thumb-h: .8rem; --sw-thumb-r: 1px;
+  --sw-off: #0b0c0d; --sw-edge: 1px solid #45484e; --sw-border: 2px; --sw-thumb: #8d9096; --sw-thumb-on: #0b0c0d;
+  --track-h: 2px; --track-r: 0; --track-off: #3a3d42; --track-on: var(--ink); --thumb: var(--accent); --thumb-w: .5rem; --thumb-h: 1.05rem; --thumb-r: 1px; --thumb-press: 1;
+  --panel-bg: #101113; --panel-edge: 1px solid #3a3d42; --panel-shadow: 0 0 0 1px #000, 0 16px 0 -8px rgb(0 0 0 / .35);
+  --pop-top: calc(var(--bar-h) + 5px); --pop-pad: .8rem .9rem;
+  --pick: var(--ink); --pick-ink: #0b0c0d;
+  --list-pad: .55rem .2rem; --app: 2rem;
+  --tag-font: 500 .7rem var(--mono); --tag-bg: none; --tag-edge: 1px solid color-mix(in oklab, var(--tag, var(--quiet)) 45%, transparent);
+  --key-bg: none; --key-edge: 1px solid #3a3d42;
+  --menu-row: 1.8rem; --menu-pad: 3px; --launch-pad: 0; --results-gap: 0; --search-big: 2.7rem;
+  --ask-pad: 1.1rem; --ask-font: 600 1.05rem/1.2 var(--font); --wants-pad: .7rem .8rem;
+  --tick-bg: #0b0c0d; --tick-edge: 1px solid #45484e; --tick-r: 2px; --display-font: 600 1.6rem/1.15 var(--font);
+  --step-w: .3rem; --step-h: 1rem; --step-r: 0; --step-gap: 3px;
+}
+[data-look="console"] .bar { padding-right: .8rem; }
+[data-look="console"] .bar .spaces button { font-family: var(--mono); border-radius: 0; height: 100%; min-width: 2rem; }
+[data-look="console"] .bar .spaces button[aria-current="true"] { box-shadow: inset 0 -2px 0 var(--accent); font-weight: 500; }
+[data-look="console"] .bar .clock, [data-look="console"] .bar .item span { font-family: var(--mono); }
+[data-look="console"] .bar .stat { padding-left: .8rem; margin-left: .45rem; border-left: 1px solid var(--line); }
+[data-look="console"] .side h1 { font: 400 .78rem var(--mono); padding: .5rem 1rem .7rem; text-transform: lowercase; }
+[data-look="console"] .side button { padding: 0 1rem; }
+[data-look="console"] .side button[aria-current="page"] { box-shadow: inset 2px 0 0 var(--accent); }
+[data-look="console"] .head h1::before { content: "/ "; color: var(--quiet); }
+[data-look="console"] .head small, [data-look="console"] .from, [data-look="console"] .pop .where { font-family: var(--mono); font-size: .76rem; }
+[data-look="console"] .body h3 { text-transform: lowercase; }
+[data-look="console"] .body h3::before { content: "# "; color: var(--accent); }
+[data-look="console"] .launcher .search { border-width: 0 0 1px; }
+[data-look="console"] .launcher .results li { border-radius: 0; padding: .4rem .9rem; }
+[data-look="console"] .results li[aria-selected="true"] small, [data-look="console"] .results li[aria-selected="true"] kbd { color: #3a3d42; border-color: #8d9096; }
+[data-look="console"] .hints { padding: .45rem .9rem; }
+[data-look="console"] .menu li { border-radius: 0; }
+[data-look="console"] .menu li.danger[aria-selected="true"] { color: #0b0c0d; }
+[data-look="console"] button.primary:hover { background: #ff6a52; }
+[data-look="console"] .app { font-family: var(--mono); font-size: .9rem; background: none; color: var(--tint); border: 1px solid color-mix(in oklab, var(--tint) 60%, transparent); }
+
+/* ═══════════════ 4. Ember: warm, solid and bold. The logo's colours do the work. ═══════════════ */
+[data-look="ember"] {
+  --font: "Figtree", sans-serif; --mono: "Geist Mono", monospace; --strong: 700; --weight: 450;
+  --ground: #140d12; --raised: #241920; --line: #35252e; --ink: #fdf0d8; --quiet: #b9a596;
+  --accent: #fa472e; --on-accent: #1c0e14; --good: #9ad27f; --warn: #fac01f; --danger: #ff7a5f; --focus: #fac01f; --link: #fac01f;
+  --fill: #33242c; --fill-hover: #44313b;
+  --veil: rgb(26 10 16 / .34);
+
+  --r-tile: 18px; --r-card: 14px; --r-control: 10px; --r-pop: 20px; --r-key: 6px; --r-tag: 7px; --r-app: 12px;
+  --gap: .75rem; --pad: 1.7rem 1.9rem; --row: 3.6rem; --control: 2.45rem; --space: 1.9rem;
+
+  --bar-h: 2.9rem; --bar-bg: #140d12; --bar-edge: 1px solid var(--line); --bar-pad: .7rem; --bar-control: 2rem; --bar-control-r: 999px;
+  --tile-bg: #1b1218; --tile-edge: 1px solid #3a2831; --tile-focus: #6b3a35; --tile-shadow: 0 3px 0 rgb(0 0 0 / .35), 0 22px 50px rgb(8 2 5 / .55);
+  --side-w: 14rem; --side-pad: 1rem .8rem; --side-bg: #170f14; --side-edge: 1px solid var(--line); --side-gap: .2rem; --side-control: 2.55rem;
+  --side-weight: 600; --side-on: #fdf0d8; --side-on-ink: #1c0e14;
+  --head-h: 4.6rem; --head-pad: .4rem 1.9rem 0; --head-font: 700 1.7rem/1 "Bricolage Grotesque", sans-serif; --head-track: -.025em;
+  --label-font: 700 .8rem var(--font); --display-font: 750 2.5rem/1.02 "Bricolage Grotesque", sans-serif;
+  --btn-weight: 650; --primary-weight: 750; --btn-pad: 1.15rem; --btn-shadow: inset 0 -2px 0 rgb(0 0 0 / .28);
+  --choice-bg: #140d12; --choice-on: #fac01f; --choice-on-ink: #1c0e14; --choice-pad: .22rem;
+  --field-bg: #140d12; --field-edge: 1px solid #44313b;
+  --sw-w: 2.8rem; --sw-h: 1.6rem; --sw-off: #140d12; --sw-edge: 1px solid #5a424d; --sw-border: 2px; --sw-thumb: #b9a596; --sw-thumb-on: #1c0e14; --sw-in: .14rem; --sw-thumb-w: 1.16rem; --sw-thumb-h: 1.16rem;
+  --track-h: .55rem; --track-off: #140d12; --thumb: #fdf0d8; --thumb-w: 1.3rem; --thumb-h: 1.3rem; --thumb-edge: 3px solid #fa472e; --thumb-shadow: 0 2px 0 rgb(0 0 0 / .4);
+  --panel-bg: #21161d; --panel-edge: 1px solid #4a3540; --panel-shadow: 0 4px 0 rgb(0 0 0 / .4), 0 30px 70px rgb(8 2 5 / .7);
+  --pop-top: calc(var(--bar-h) + .5rem);
+  --pick: #fa472e; --pick-ink: #1c0e14;
+  --list-pad: .85rem .3rem; --app: 2.7rem; --app-shadow: 0 2px 0 rgb(0 0 0 / .35);
+  --tag-font: 700 .74rem var(--font); --key-bg: #140d12; --key-edge: 1px solid #44313b; --key-shadow: 0 2px 0 #0c070a;
+  --ask-font: 700 1.6rem/1.08 "Bricolage Grotesque", sans-serif;
+  --tick-bg: #140d12; --tick-edge: 1px solid #5a424d;
+  --step-r: 3px;
+}
+[data-look="ember"] .bar .spaces button { width: 2rem; padding: 0; font-weight: 600; }
+[data-look="ember"] .bar .clock b { font-weight: 700; }
+[data-look="ember"] .side h1 { font: 700 1.15rem "Bricolage Grotesque", sans-serif; color: var(--ink); letter-spacing: -.02em; padding: .2rem .7rem 1rem; }
+[data-look="ember"] .results li[aria-selected="true"] small, [data-look="ember"] .results li[aria-selected="true"] kbd { color: #5a1d14; }
+[data-look="ember"] .results li[aria-selected="true"] kbd { background: none; border-color: #5a1d14; box-shadow: none; }
+[data-look="ember"] .menu li.danger[aria-selected="true"] { color: #1c0e14; }
+[data-look="ember"] .rows { border: 1px solid #2e2028; }
+[data-look="ember"] input[type="range"]::-webkit-slider-runnable-track { box-shadow: inset 0 0 0 1px #44313b; }
+[data-look="ember"] progress { box-shadow: inset 0 0 0 1px #44313b; }
+
+/* ═══════════════ 5. Sheer: the same glass, held back. Fine lines, small corners, light type. ═══════════════ */
+[data-look="sheer"] {
+  --font: "Geist", sans-serif; --mono: "Geist Mono", monospace; --strong: 500; --size: .95rem; --small: .8rem;
+  --ground: #0f0f12; --raised: rgb(255 255 255 / .045); --line: rgb(255 255 255 / .08);
+  --ink: #ececf0; --quiet: rgb(235 235 245 / .56);
+  --accent: #f4553a; --on-accent: #fff; --good: #62d38a; --warn: #f2c14e; --danger: #ff6b61; --focus: #ffd9a8;
+  --fill: rgb(255 255 255 / .08); --fill-hover: rgb(255 255 255 / .14);
+
+  --blur: blur(40px) saturate(1.7); --blur-strong: blur(56px) saturate(1.8);
+  --r-tile: 12px; --r-card: 9px; --r-control: 6px; --r-pop: 12px; --r-menu: 9px; --r-key: 4px; --r-tag: 5px; --r-app: 24%;
+  --gap: .55rem; --pad: 1.3rem 1.5rem; --row: 3rem; --control: 1.9rem; --space: 1.5rem; --rows-pad: 1rem;
+
+  /* One hairline round each sheet of glass, where Liquid has a bright top edge. */
+  --hair: inset 0 0 0 1px rgb(255 255 255 / .1);
+  --glass: linear-gradient(180deg, rgb(255 255 255 / .07), rgb(255 255 255 / .015) 32%), rgb(20 20 24 / .56);
+
+  --bar-h: 2.1rem; --bar-inset: var(--gap) var(--gap) 0; --bar-bg: none; --bar-pad: 0; --bar-size: .82rem; --bar-control: 1.6rem; --bar-items-gap: .1rem;
+  --space-on: rgb(255 255 255 / .14); --space-on-ink: var(--ink);
+  --tile-bg: var(--glass); --tile-edge: 0; --tile-shadow: var(--hair), 0 18px 50px rgb(0 0 0 / .3);
+  --side-w: 12rem; --side-pad: .6rem; --side-bg: none; --side-edge: 1px solid var(--line); --side-control: 2rem; --side-on: rgb(255 255 255 / .1);
+  --head-h: 3rem; --head-pad: 0 1.5rem; --head-font: 500 1rem var(--font);
+  --label-font: 500 .78rem var(--font);
+  --btn-weight: 400; --primary-weight: 500; --btn-pad: .85rem;
+  --choice-on: rgb(255 255 255 / .15); --choice-pad: .15rem;
+  --field-bg: rgb(0 0 0 / .2); --field-edge: 1px solid rgb(255 255 255 / .09);
+  --sw-w: 2.15rem; --sw-h: 1.25rem; --sw-in: .14rem; --sw-thumb-w: .97rem; --sw-thumb-h: .97rem; --sw-off: rgb(255 255 255 / .16);
+  --sw-thumb: #fff; --sw-thumb-shadow: 0 1px 3px rgb(0 0 0 / .35);
+  --track-h: .2rem; --track-off: rgb(255 255 255 / .14); --thumb: #fff; --thumb-w: .85rem; --thumb-h: .85rem;
+  --thumb-shadow: 0 1px 4px rgb(0 0 0 / .45);
+  --panel-bg: var(--glass); --panel-edge: 0; --panel-shadow: var(--hair), 0 20px 60px rgb(0 0 0 / .42);
+  --pop-top: calc(var(--bar-h) + var(--gap) + .4rem); --pop-pad: .9rem 1.1rem;
+  --pick: rgb(255 255 255 / .1);
+  --list-pad: .65rem .2rem; --app: 2.2rem;
+  --tag-font: 400 .74rem var(--font); --key-bg: rgb(255 255 255 / .07);
+  --menu-row: 1.9rem; --search-big: 2.8rem;
+  --ask-pad: 1.3rem; --ask-font: 500 1.15rem/1.25 var(--font); --wants-pad: .8rem .9rem;
+  --tick-edge: 1px solid rgb(255 255 255 / .2); --tick-r: 4px; --display-font: 500 1.7rem/1.15 var(--font);
+  --step-w: .26rem; --step-h: 1.05rem; --step-r: 1px; --step-gap: .2rem;
+}
+/* The tile in use is told by its hairline, in the accent. */
+[data-look="sheer"] .tile.focused { box-shadow: inset 0 0 0 1px rgb(244 85 58 / .75), 0 18px 50px rgb(0 0 0 / .3); }
+/* The bar is three pieces of the same glass, with the corners of a tile's controls. */
+[data-look="sheer"] .bar-part {
+  padding: 0 .25rem; background: var(--glass); border-radius: 9px; box-shadow: var(--hair), 0 8px 22px rgb(0 0 0 / .22);
+  -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur);
+}
+[data-look="sheer"] .bar .spaces { justify-self: start; }
+[data-look="sheer"] .bar .items { justify-self: end; padding-right: .7rem; }
+[data-look="sheer"] .bar .clock { padding: 0 .9rem; }
+[data-look="sheer"] .bar .spaces button[aria-current="true"] { font-weight: 500; }
+[data-look="sheer"] .side h1 { font: 500 .76rem var(--font); }
+[data-look="sheer"] .app { font-weight: 600; font-size: .92rem; }
+[data-look="sheer"] .ask .app { font-size: 1.2rem; --app: 2.6rem; }

@@ -1,0 +1,35 @@
+/* The level, low in the middle of the screen, while it changes. The window
+   is only as tall as this card, so with nothing to show there is nothing on
+   screen. It is there at once, with no move or fade on the way in: a key
+   should show its effect in the next picture. It fades only as it leaves. */
+#level {
+  display: grid; grid-template-columns: auto 1fr 3.2ch; align-items: center; gap: .2rem 1rem;
+  margin: 0; padding: .8rem 1.1rem;
+  background: var(--glass);
+  border: 1px solid var(--glass-edge); border-radius: var(--round-panel);
+}
+#level[data-leaving] { opacity: 0; transition: opacity .2s ease-in; }
+
+#level svg {
+  width: 1.4rem; height: 1.4rem; fill: none; stroke: var(--ink);
+  stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round;
+}
+#level .off, #level:not([data-state="on"]) .waves { display: none; }
+#level:not([data-state="on"]) .off { display: inline; }
+
+/* Twenty steps. A press of a volume key lights or darkens one. */
+#scale { display: flex; gap: 3px; height: 1.05rem; }
+#scale i { flex: 1; border-radius: 1px; background: var(--fill-bright); }
+#scale i.lit { background: var(--accent); }
+/* Muted, the level it will come back to stays readable, dimmed. */
+#level[data-state="muted"] #scale i.lit { background: color-mix(in oklab, var(--ink) 38%, transparent); }
+
+#figure { font: 500 1.1rem/1 var(--figures); font-variant-numeric: tabular-nums; text-align: right; }
+#level:not([data-state="on"]) { grid-template-columns: auto 1fr auto; }
+#level:not([data-state="on"]) #figure { font: 400 .95rem/1.2 var(--text); color: var(--quiet); }
+#level[data-state="none"] #scale { visibility: hidden; height: 0; }
+#where {
+  grid-column: 2 / -1; color: var(--quiet); font-size: .85rem;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+@media (prefers-reduced-motion: reduce) { #level[data-leaving] { transition: none; } }

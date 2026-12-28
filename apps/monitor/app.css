@@ -1,0 +1,59 @@
+/* The desktop's black, greys and flame. Each meter's last minute is drawn as a ridge line. */
+:root {
+  --night: #0c0c0d;
+  --dusk: #18181a;
+  --ridge: #303034;
+  --haze: #f6efe2;
+  --lilac: #9c9ca3;
+  --ember: #fa472e;
+  --text: "Adwaita Sans", "Inter", "DejaVu Sans", "Noto Sans", sans-serif;
+  --figures: "JetBrainsMono Nerd Font", "JetBrains Mono", "DejaVu Sans Mono", monospace;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { height: 100%; font-size: clamp(19px, .45vw + 10px, 23px); }
+/* Glass, as the desktop's own look paints it: a sheen over a tint, with the wallpaper behind. */
+body {
+  margin: 0; height: 100%; color: var(--haze); font: 1rem/1.5 var(--text);
+  background: linear-gradient(140deg, rgb(255 255 255 / .13), transparent 42%), rgb(12 12 13 / .52);
+}
+/* The id rules below set display, so hiding has to outrank them. */
+[hidden] { display: none !important; }
+
+/* Two meters side by side. Each ridge fills what is left of its half. */
+#meters { height: 100%; display: grid; grid-template-columns: 1fr 1fr; }
+section {
+  display: grid; grid-template-rows: auto auto auto minmax(4rem, 1fr);
+  min-height: 0; padding: clamp(1.25rem, 4vw, 3.5rem) clamp(1.25rem, 4vw, 3.5rem) 0;
+  container-type: inline-size;
+}
+section + section { border-left: 1px solid var(--dusk); }
+h1 { margin: 0; font-size: 1.05rem; font-weight: 600; color: var(--lilac); }
+.figure {
+  margin: .5rem 0 0; font: 400 clamp(3rem, 24cqw, 11rem)/1 var(--figures);
+  letter-spacing: -.06em; font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.figure i { font-style: normal; font-size: .32em; letter-spacing: 0; color: var(--lilac); margin-left: .35em; }
+section p:not(.figure) { margin: .75rem 0 1.5rem; color: var(--lilac); }
+svg { display: block; width: calc(100% + 2 * clamp(1.25rem, 4vw, 3.5rem)); height: 100%; margin-inline: calc(-1 * clamp(1.25rem, 4vw, 3.5rem)); }
+
+#gate { height: 100%; display: grid; align-content: center; justify-items: start; gap: 1.25rem; padding: clamp(1.5rem, 6vw, 5rem); }
+#gate h1 { font-size: 1.9rem; color: var(--haze); letter-spacing: -.01em; }
+#gate p { margin: 0; max-width: 34rem; color: var(--lilac); }
+button {
+  font: inherit; font-weight: 600; color: #2a172a; background: var(--ember);
+  border: 0; border-radius: .6rem; padding: .7rem 1.2rem; cursor: pointer;
+}
+button:hover { background: #ff6a52; }
+button:focus-visible { outline: 2px solid var(--haze); outline-offset: 3px; }
+
+/* A narrow tile stacks the meters. */
+@media (max-width: 899px) {
+  #meters { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; }
+  section + section { border-left: 0; border-top: 1px solid var(--dusk); }
+}
+/* A short tile keeps the figures and drops the notes under them. */
+@media (max-height: 599px) {
+  section p:not(.figure) { display: none; }
+  .figure { font-size: clamp(2.4rem, min(24cqw, 18vh), 11rem); margin-bottom: .75rem; }
+}

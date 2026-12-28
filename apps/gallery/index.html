@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gallery</title>
+<link rel="stylesheet" href="/desktop.css">
+<link rel="stylesheet" href="app.css">
+<body>
+  <clbr-app name="Gallery">
+    <clbr-choice slot="bar" id="themes" label="Theme" value="dark">
+      <option value="dark">Dark</option>
+      <option value="light">Light</option>
+    </clbr-choice>
+
+    <clbr-page name="Glass">
+      <div id="scene">
+        <img id="mark" src="logo.png" alt="">
+        <div id="pane" class="glass">
+          <h2>A pane of glass</h2>
+          <p>Whatever is behind it shows through, blurred.</p>
+        </div>
+      </div>
+      <clbr-list>
+        <clbr-row label="Blur"><output id="blur-size"></output><input type="range" id="blur" min="0" max="48" value="22"></clbr-row>
+        <clbr-row label="Move the scene behind it"><input type="checkbox" role="switch" id="move"></clbr-row>
+        <clbr-row label="Frames a second"><output id="rate">Still</output></clbr-row>
+      </clbr-list>
+      <p class="aside">This window is glass too. That is the wallpaper behind it,
+        blurred by the desktop. The app cannot see it.</p>
+    </clbr-page>
+
+    <clbr-page name="Buttons">
+      <clbr-list>
+        <clbr-row label="The one that matters"><button type="button" class="primary">Save changes</button></clbr-row>
+        <clbr-row label="Any other"><button type="button">Cancel</button></clbr-row>
+        <clbr-row label="One that destroys something"><button type="button" class="danger">Delete</button></clbr-row>
+        <clbr-row label="One that sits in a row or a bar"><button type="button" class="plain">Skip</button></clbr-row>
+        <clbr-row label="One that cannot be used now"><button type="button" disabled>Not now</button></clbr-row>
+        <clbr-row label="A few choices, one chosen">
+          <clbr-choice value="week" label="Span">
+            <option value="day">Day</option><option value="week">Week</option><option value="month">Month</option>
+          </clbr-choice>
+        </clbr-row>
+      </clbr-list>
+      <p class="aside">A plain <code>&lt;button&gt;</code> is the second row. The others add
+        <code>class="primary"</code>, <code>danger</code> or <code>plain</code>. The last is
+        <code>&lt;clbr-choice&gt;</code> with an <code>&lt;option&gt;</code> for each choice.</p>
+    </clbr-page>
+
+    <clbr-page name="Fields">
+      <clbr-list>
+        <clbr-row label="Computer name"><input type="text" value="mini" spellcheck="false"></clbr-row>
+        <clbr-row label="Wallpaper"><select><option>Sunset</option><option>Plain night</option></select></clbr-row>
+        <clbr-row label="Keep the screen on" detail="A press on these words works the switch"><input type="checkbox" role="switch" checked></clbr-row>
+        <clbr-row label="Show seconds on the clock"><input type="checkbox" checked></clbr-row>
+        <clbr-row label="Volume"><input type="range" value="60"></clbr-row>
+        <clbr-row label="Copying 3 of 8 photos"><progress value="3" max="8"></progress></clbr-row>
+        <clbr-row label="Looking for updates"><progress></progress></clbr-row>
+      </clbr-list>
+      <p class="aside">Each control is plain HTML inside a <code>&lt;clbr-row&gt;</code>, which names it for a screen reader.</p>
+    </clbr-page>
+
+    <clbr-page name="Lists">
+      <clbr-list label="Pick one" select id="networks" value="home">
+        <clbr-row label="Home" detail="Secured" state="Connected" tone="good" value="home"></clbr-row>
+        <clbr-row label="Workshop" detail="Secured" value="workshop"></clbr-row>
+        <clbr-row label="Cafe on the corner" detail="Open to anyone" state="Weak" tone="warn" value="cafe"></clbr-row>
+        <clbr-row label="Neighbour" detail="Secured" state="Out of reach" value="neighbour" disabled></clbr-row>
+      </clbr-list>
+      <p class="aside" id="picked"></p>
+      <clbr-list label="With something to do in each row">
+        <clbr-row label="Weather" detail="Reach api.open-meteo.com" state="Allowed"><button type="button">Turn off</button></clbr-row>
+        <clbr-row label="Software" detail="Install and remove software" state="Off" tone="bad"><button type="button">Ask next time</button></clbr-row>
+      </clbr-list>
+      <clbr-empty label="Nothing here yet" detail="A page with nothing to show says so, and offers the one thing to do next.">
+        <button type="button" class="primary">Add the first one</button>
+      </clbr-empty>
+    </clbr-page>
+
+    <clbr-page name="Questions and menus">
+      <clbr-list>
+        <clbr-row label="A question stops the app until it is answered"><button type="button" id="ask">Delete 3 photos…</button></clbr-row>
+        <clbr-row label="A question can take something typed"><button type="button" id="join">Join a network…</button></clbr-row>
+        <clbr-row label="A menu opens under its button"><button type="button" id="more" popovertarget="menu">More</button></clbr-row>
+        <clbr-row label="A note says something happened"><button type="button" id="tell">Save</button></clbr-row>
+        <clbr-row label="A notification reaches the person wherever they are"><button type="button" id="notify">Send one</button></clbr-row>
+      </clbr-list>
+      <p class="aside">The first two are <code>await ask({…})</code> and the note is <code>note("Saved")</code>, both from <code>/kit.js</code>.</p>
+    </clbr-page>
+
+    <clbr-page name="Look">
+      <clbr-list>
+        <clbr-row label="Accent">
+          <clbr-choice id="accents" label="Accent colour" value="">
+            <option value="">Flame</option><option value="#fac01f">Gold</option><option value="#fbe8c5">Cream</option><option value="#9c9ca3">Ash</option>
+          </clbr-choice>
+        </clbr-row>
+        <clbr-row label="Corners"><input type="range" id="round" min="0" max="20" step="1" value="6"></clbr-row>
+      </clbr-list>
+      <p class="aside">The look is a handful of variables. Paste this into an app's CSS to keep what you chose.</p>
+      <pre id="css"></pre>
+    </clbr-page>
+
+    <clbr-page name="Engine">
+      <clbr-list id="support"></clbr-list>
+      <p class="aside">What the look relies on, tried in this window.</p>
+    </clbr-page>
+  </clbr-app>
+
+  <div popover id="menu">
+    <button type="button" popovertarget="menu" popovertargetaction="hide">Rename</button>
+    <button type="button" popovertarget="menu" popovertargetaction="hide">Duplicate</button>
+    <button type="button" popovertarget="menu" popovertargetaction="hide">Move to…</button>
+  </div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

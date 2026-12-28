@@ -1,0 +1,72 @@
+/* The bar is drawn from the theme: its pieces, the band behind them and
+   the room round them are values of the desktop's look. In the desktop's
+   own look they are pieces of glass: the workspaces on the left, the
+   desktop's mark in the middle, and on the right what apps put there, the
+   date and the time. Where the page paints nothing the desktop
+   shows. */
+html, body { background: none; }
+body { display: block; }
+body > main {
+  height: 100%; padding: var(--bar-room); overflow: hidden;
+  background: var(--bar-band); box-shadow: var(--bar-band-edge);
+  display: grid; grid-template-columns: 1fr auto 1fr; align-items: stretch; gap: var(--bar-apart);
+  font-size: .86rem; text-shadow: var(--bar-shade);
+}
+
+.piece {
+  display: flex; align-items: center; gap: .3rem; min-width: 0; padding: 0 .3rem; justify-self: start;
+  background: var(--bar-fill); border-radius: var(--bar-round); box-shadow: var(--bar-edge);
+}
+/* A piece with nothing in it is not drawn. */
+.piece:not(:has(> :not([hidden], :empty))) { visibility: hidden; }
+/* The mark is alone in its piece, so it is in the very middle of the screen:
+   the launcher opens out of it. What apps put in the middle is a piece of
+   its own, beside it. */
+#middle { justify-self: center; padding: 0 .55rem; transition: opacity .12s; }
+/* A panel hangs under the bar and shows the mark large, in this place. The small one gives way. */
+[data-dimmed] #middle { opacity: 0; }
+#after { display: flex; justify-content: space-between; align-items: stretch; gap: var(--bar-apart); min-width: 0; }
+
+/* The desktop's mark. It opens the launcher. */
+#home {
+  display: grid; place-items: center; width: 1.6rem; height: 1.6rem; padding: 0;
+  background: none; border-radius: var(--round); box-shadow: none;
+}
+#home:hover { background: var(--fill); }
+#home img { width: 1.25rem; height: 1.25rem; }
+
+/* An item is an icon and a short text. The bar draws it from what the app declared. */
+.items { display: flex; gap: .1rem; list-style: none; margin: 0; padding: 0; }
+.items:empty { display: none; }
+.items button {
+  display: flex; align-items: center; gap: .4rem; height: 1.6rem; padding: 0 .5rem;
+  border-radius: var(--round); background: none; color: var(--ink); font: inherit; font-variant-numeric: tabular-nums;
+  /* What stands in the bar is not a control in a form: no theme draws a line round each one. */
+  box-shadow: none;
+}
+.items button:hover:enabled { background: var(--fill); }
+.items img { width: 1.1rem; height: 1.1rem; }
+
+#workspaces { display: flex; gap: .1rem; list-style: none; margin: 0; padding: 0; }
+#workspaces button {
+  min-width: 1.6rem; height: 1.6rem; padding: 0 .45rem; border-radius: var(--round);
+  background: none; color: var(--quiet); font: inherit; font-variant-numeric: tabular-nums; box-shadow: none;
+}
+/* A workspace with windows has brighter figures. The one on screen is filled. */
+#workspaces button[data-windows]:not([data-windows="0"]) { color: var(--ink); }
+#workspaces button:hover { color: var(--ink); background: var(--fill); }
+#workspaces button[aria-current="true"] { background: var(--fill-bright); color: var(--ink); font-weight: var(--strong); }
+
+/* The cup stands after what apps put there. Pressed in, it takes the accent. */
+#awake {
+  display: grid; place-items: center; width: 1.9rem; height: 1.6rem; padding: 0;
+  background: none; border-radius: var(--round); box-shadow: none; color: var(--quiet); font-size: .95rem;
+}
+#awake:hover { background: var(--fill); color: var(--ink); }
+#awake[aria-pressed="true"] { color: var(--accent); background: var(--fill); }
+
+/* The date and the time close the right piece, after a hairline. */
+#clock { padding: 0 .55rem 0 .8rem; border-left: 1px solid var(--line); font-variant-numeric: tabular-nums; white-space: nowrap; font-weight: var(--strong); }
+/* With nothing before them, no hairline. */
+.items:empty + #awake[hidden] + #clock { border-left: 0; padding-left: .55rem; }
+#clock span { margin-right: .6rem; font-weight: 400; color: var(--quiet); }

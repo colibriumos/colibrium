@@ -1,0 +1,7 @@
+{
+  "name": "Monitor",
+  "icon": "activity",
+  "about": "The processor and memory in use",
+  "words": ["cpu", "processor", "memory", "ram", "performance", "activity", "usage"],
+  "access": ["system.stats"]
+}

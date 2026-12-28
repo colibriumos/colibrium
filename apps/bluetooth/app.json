@@ -1,0 +1,15 @@
+{
+  "name": "Bluetooth",
+  "icon": "bluetooth",
+  "kind": "settings",
+  "about": "Pair and connect headphones, keyboards and other devices",
+  "words": ["headphones", "keyboard", "mouse", "speaker", "pair", "devices", "wireless", "airpods"],
+  "access": ["bluetooth", "bluetooth.change"],
+  "bar": {
+    "section": "right",
+    "icon": "icon.svg",
+    "text": "",
+    "opens": "popup.html",
+    "size": [400, 720]
+  }
+}

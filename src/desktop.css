@@ -1,0 +1,373 @@
+/* The desktop's look. An app takes it with one line:
+     <link rel="stylesheet" href="/desktop.css">
+   Plain HTML elements are styled as they are. Every rule sits in the
+   `desktop` layer, so any rule an app writes wins without a fight.
+   To restyle, set the variables below on :root.
+
+   A window is a frame, not a page. Put these straight inside <body>:
+     <nav>     the side, with one button for each place in the app
+     <header>  the bar along the top
+     <main>    the content, the only part that scrolls */
+/* The desktop's own type, which comes with it: no computer has to have it installed. */
+@font-face { font-family: "Geist"; src: url(/geist.woff2) format("woff2"); font-weight: 100 900; font-display: block; }
+@font-face { font-family: "Geist Mono"; src: url(/geist-mono.woff2) format("woff2"); font-weight: 100 900; font-display: block; }
+
+@layer desktop {
+  :root {
+    /* Black and cool greys carry the desktop, and what is raised or filled
+       is a little white over whatever is behind, so it sits on glass as well
+       as on the ground. The colours come from the logo: the flame disc, the
+       bird's plum body, its cream beak and gold eye. */
+    --black: #0f0f12;
+    --cream: #fbe8c5;
+    --flame: #f4553a;
+    --plum: #2a172a;
+    --gold: #f2c14e;
+
+    /* What the colours are for. A theme usually changes only these. */
+    --ground: var(--black);
+    --raised: color-mix(in oklab, var(--ink) 4.5%, transparent);
+    --line: color-mix(in oklab, var(--ink) 8%, transparent);
+    --ink: #ececf0;
+    --quiet: rgb(235 235 245 / .56);
+    --accent: var(--flame);
+    --on-accent: #fff;
+    /* The lighter light beside the accent: the bright middle of a line of light. */
+    --glint: var(--cream);
+    --good: #62d38a;
+    --warn: var(--gold);
+    --danger: #ff6b61;
+
+    /* The side of the frame. In a see-through window the desktop sets this to glass. */
+    --side: var(--ground);
+
+    --text: "Geist", "Adwaita Sans", "Inter", "Noto Sans", sans-serif;
+    --figures: "Geist Mono", "JetBrainsMono Nerd Font", "JetBrains Mono", "DejaVu Sans Mono", monospace;
+    /* Type is light: regular for reading, and this for a name or a heading. Nothing is bold. */
+    --strong: 500;
+    /* The weight of text that is read, and the room between its letters. */
+    --weight: 400;
+    --tracking: normal;
+
+    /* Corners are small: a control, a card, and a tile or panel. */
+    --round: 6px;
+    --round-large: 9px;
+    /* The corner of a panel, which draws its own shape. The desktop rounds
+       what it draws over a panel to match, so leave this as it is. */
+    --round-panel: 12px;
+    /* The ends of a switch, and the handle of a switch or a slider. 0 makes them square. */
+    --round-knob: 1rem;
+
+    /* Motion: `quick` answers a touch, `calm` moves something into place,
+       and `settle` arrives a little past the mark and comes back. */
+    --quick: .12s;
+    --calm: .32s;
+    --settle: linear(0, .075, .242, .436, .616, .766, .878, .955, 1.003, 1.028, 1.037,
+      1.038, 1.032, 1.025, 1.018, 1.012, 1.007, 1.003, 1.001, .999, .999, .999, 1);
+
+    /* Glass: what is behind shows through, blurred. A sheet of it is this
+       picture, with one hairline round it: `background: var(--glass)`. */
+    --glass-blur: 22px;
+    --glass-tint: color-mix(in oklab, var(--ground) 56%, transparent);
+    --glass-edge: color-mix(in oklab, var(--ink) 10%, transparent);
+    --glass: linear-gradient(180deg, rgb(255 255 255 / .07), rgb(255 255 255 / .015) 32%), var(--glass-tint);
+    --glass-shade: 0 1.2rem 3rem rgb(0 0 0 / .38);
+    /* The side of a see-through panel. */
+    --glass-side: color-mix(in oklab, var(--ground) 46%, transparent);
+    /* Glass is the theme's choice. A theme with none gives `--glass` and
+       `--glass-side` one colour, solid or a little see-through, and sets
+       `--glass-blur: 0px`: then the desktop blurs nothing behind any
+       window either. */
+
+    /* The bar along the top of the screen. It is pieces of glass that stand
+       off the screen's edge, and a theme can make it anything else.
+       `--bar-fill: none` leaves bare words on the desktop. A `--bar-band`
+       with `--bar-room: 0px` is one band from edge to edge. */
+    /* What a piece is filled with, the line round it (a shadow) and its corner. */
+    --bar-fill: var(--glass);
+    --bar-edge: inset 0 0 0 1px var(--glass-edge);
+    --bar-round: var(--round-large);
+    /* The band behind all the pieces, and the line under or round it (a shadow). */
+    --bar-band: none;
+    --bar-band-edge: none;
+    /* The room between the screen's edge and the pieces: top, sides, bottom. */
+    --bar-room: 10px 10px 0;
+    /* The room between two pieces. */
+    --bar-apart: 1.5rem;
+    /* A shadow under the words, for a bar with nothing behind them. */
+    --bar-shade: none;
+
+    /* A control's resting fill, and the same a step brighter. */
+    --fill: color-mix(in oklab, var(--ink) 8%, transparent);
+    --fill-bright: color-mix(in oklab, var(--ink) 14%, transparent);
+    /* The one that is chosen, in a side, a list or a menu. */
+    --pick: color-mix(in oklab, var(--ink) 10%, transparent);
+    /* A line round each control and each card. This look has none: a fill tells them apart. */
+    --edge: 0px;
+    --edge-ink: var(--line);
+    /* Light round what is filled with the accent. This look has none. */
+    --glow: 0 0 0 transparent;
+    /* The handle of a switch or a slider, and the handle of a switch that is on. */
+    --knob: #fff;
+    --knob-on: #fff;
+
+    color-scheme: dark;
+  }
+
+  *, ::before, ::after { box-sizing: border-box; }
+  /* Text keeps one size whatever the tile's size, as in any app. */
+  html { height: 100%; font-size: 18px; }
+  /* The frame fills the window and stays put. Nothing is selected or dragged
+     by accident, and the pointer stays an arrow, as in any app. */
+  body {
+    margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none;
+    display: grid; grid-template: "side bar" auto "side main" minmax(0, 1fr) / auto minmax(0, 1fr);
+    background: var(--side); color: var(--ink);
+    font: .95rem/1.45 var(--text); font-weight: var(--weight); letter-spacing: var(--tracking); -webkit-font-smoothing: antialiased;
+    cursor: default; -webkit-user-select: none; user-select: none;
+  }
+  /* What a person may want to copy stays selectable. Add class="text" for more. */
+  input, textarea, pre, code, samp, [contenteditable], .text { -webkit-user-select: text; user-select: text; }
+  img, a { -webkit-user-drag: none; }
+
+  body > nav {
+    grid-area: side; width: 12rem; overflow: auto;
+    display: flex; flex-direction: column; gap: .15rem; padding: .6rem;
+  }
+  body > nav h1 { margin: .35rem .7rem .8rem; font-size: .76rem; font-weight: var(--strong); color: var(--quiet); }
+  body > nav button {
+    width: 100%; text-align: left; background: none; color: var(--quiet); padding: .32rem .7rem;
+  }
+  body > nav button:hover { background: var(--fill); color: var(--ink); }
+  body > nav button:is([aria-current="page"], [aria-pressed="true"]) { background: var(--pick); color: var(--ink); }
+  body > header {
+    grid-area: bar; min-height: 3rem; padding: 0 .75rem 0 1.5rem;
+    display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+    background: var(--ground);
+  }
+  body > header h1 { margin: 0; font-size: 1rem; }
+  body > main { grid-area: main; overflow: auto; overscroll-behavior: none; padding: 1.3rem 1.5rem; background: var(--ground); }
+  /* The frame's inner edge: one thin line between the side and the content. */
+  body > nav ~ :is(header, main) { box-shadow: -1px 0 0 var(--line); }
+
+  ::-webkit-scrollbar { width: .7rem; height: .7rem; }
+  ::-webkit-scrollbar-thumb {
+    border: .2rem solid transparent; border-radius: 1rem; background-clip: content-box;
+    background-color: color-mix(in oklab, var(--ink) 28%, transparent);
+  }
+  /* Hiding outranks any display an app sets. */
+  [hidden] { display: none !important; }
+
+  h1, h2, h3 { margin: 0 0 .5rem; font-weight: var(--strong); line-height: 1.2; }
+  h1 { font-size: 1.5rem; letter-spacing: -.01em; }
+  h2 { font-size: 1.05rem; }
+  h3 { font-size: .78rem; color: var(--quiet); }
+  b, strong { font-weight: var(--strong); }
+  p { margin: 0 0 1rem; max-width: 34rem; }
+  small { font-size: .8rem; color: var(--quiet); }
+  a { color: var(--accent); text-underline-offset: .2em; }
+  code, kbd, samp, pre { font-family: var(--figures); font-size: .92em; }
+  hr { border: 0; border-top: 1px solid var(--line); margin: 2rem 0; }
+
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  /* Buttons. Add class="primary" for the one that matters, "danger" for one
+     that destroys something and "plain" for one that sits in a row or bar.
+     Only the primary one is filled with colour: a destroying one is marked
+     by its words, so the two are never mistaken. */
+  button {
+    font: inherit; color: var(--ink); background: var(--fill);
+    border: 0; border-radius: var(--round); padding: .27rem .85rem; box-shadow: inset 0 0 0 var(--edge) var(--edge-ink);
+    transition: background var(--quick), color var(--quick), scale var(--calm) var(--settle);
+  }
+  button:hover { background: var(--fill-bright); }
+  button:active { scale: .96; transition-duration: var(--quick), var(--quick), .06s; }
+  button.primary { background: var(--accent); color: var(--on-accent); font-weight: var(--strong); box-shadow: var(--glow); }
+  button.primary:hover { background: color-mix(in oklab, var(--accent) 86%, white); }
+  button.primary:focus-visible { outline-color: var(--ink); outline-offset: 3px; }
+  button.danger { color: var(--danger); }
+  button.danger:hover { background: color-mix(in oklab, var(--danger) 20%, transparent); }
+  button.plain { background: none; color: var(--quiet); box-shadow: none; }
+  button.plain:hover { background: var(--fill); color: var(--ink); }
+  button:disabled { opacity: .45; pointer-events: none; }
+
+  /* A row of buttons where one is chosen: mark it with aria-pressed="true". */
+  .choice { display: inline-flex; gap: .15rem; padding: .15rem; border-radius: calc(var(--round) + .15rem); background: var(--fill); }
+  .choice button { background: none; color: var(--quiet); padding: .12rem .8rem; box-shadow: none; }
+  .choice button:hover { color: var(--ink); }
+  .choice button[aria-pressed="true"] { background: var(--fill-bright); color: var(--ink); }
+
+  /* Fields. */
+  label { display: grid; gap: .35rem; font-size: .8rem; color: var(--quiet); }
+  input, select, textarea { font: inherit; color: var(--ink); accent-color: var(--accent); }
+  input:not([type]), input:is([type="text"], [type="search"], [type="password"], [type="number"], [type="email"], [type="url"]),
+  select, textarea {
+    background: color-mix(in oklab, var(--ground) 35%, transparent); border: 1px solid color-mix(in oklab, var(--ink) 9%, transparent); border-radius: var(--round);
+    padding: .27rem .7rem; min-width: 0;
+    transition: border-color var(--quick), background var(--quick);
+  }
+  /* The arrow is drawn here, so it takes the theme's colour. The list that opens is the system's. */
+  select {
+    appearance: none; padding-right: 2.3rem;
+    background-image: linear-gradient(45deg, transparent 50%, var(--quiet) 50%), linear-gradient(135deg, var(--quiet) 50%, transparent 50%);
+    background-position: calc(100% - 1.2rem) 55%, calc(100% - .85rem) 55%;
+    background-size: .36rem .36rem; background-repeat: no-repeat;
+  }
+  :is(input, select, textarea):hover { border-color: color-mix(in oklab, var(--ink) 20%, transparent); }
+  :is(input, select, textarea):focus-visible { outline-offset: 0; border-color: var(--accent); }
+  ::placeholder { color: color-mix(in oklab, var(--quiet) 70%, transparent); }
+
+  /* A switch is a checkbox that says so: <input type="checkbox" role="switch">. */
+  label:has(> input:is([type="checkbox"], [type="radio"])) {
+    display: flex; align-items: center; gap: .7rem; font-size: 1em; color: var(--ink);
+  }
+  input[type="checkbox"], input[type="radio"] { width: 1.15rem; height: 1.15rem; margin: 0; }
+  input[role="switch"] {
+    appearance: none; flex: none; position: relative;
+    width: 2.15rem; height: 1.25rem; border-radius: var(--round-knob); background: color-mix(in oklab, var(--ink) 16%, transparent);
+    box-shadow: inset 0 0 0 var(--edge) var(--edge-ink);
+    transition: background var(--calm);
+  }
+  input[role="switch"]::before {
+    content: ""; position: absolute; inset: .14rem auto .14rem .14rem; aspect-ratio: 1;
+    border-radius: var(--round-knob); background: var(--knob); box-shadow: 0 1px 3px rgb(0 0 0 / .35);
+    transition: translate var(--calm) var(--settle), background var(--calm);
+  }
+  input[role="switch"]:checked { background: var(--accent); box-shadow: var(--glow); }
+  input[role="switch"]:checked::before { background: var(--knob-on); }
+  input[role="switch"]:checked::before { translate: .9rem; }
+
+  /* A slider is one thin line with a small round handle. The line is drawn
+     by the handle itself, in the accent up to it and grey after it, and cut
+     off at the ends of the slider. So it follows the value with no script. */
+  input[type="range"] {
+    appearance: none; height: 1.55rem; margin: 0; background: none; min-width: 8rem;
+    --handle: .85rem; --thick: .2rem; clip-path: inset(0 -.1rem);
+  }
+  input[type="range"]::-webkit-slider-runnable-track { height: var(--handle); background: none; }
+  input[type="range"]::-webkit-slider-thumb {
+    appearance: none; width: var(--handle); height: var(--handle);
+    border-radius: var(--round-knob); background: var(--knob); box-shadow: 0 1px 4px rgb(0 0 0 / .45);
+    border-image: linear-gradient(90deg, var(--accent) 50%, var(--fill-bright) 0) 0 1 / calc(50% - var(--thick) / 2) 100vw / 0 100vw;
+    transition: scale var(--calm) var(--settle);
+  }
+  /* The keyboard's ring goes on the part that moves. */
+  input[type="range"]:focus-visible { outline: none; }
+  input[type="range"]:focus-visible::-webkit-slider-thumb { outline: 2px solid var(--accent); outline-offset: 2px; }
+  input[type="range"]:active::-webkit-slider-thumb { scale: 1.15; }
+
+  progress { appearance: none; width: 100%; height: .2rem; border: 0; border-radius: 1rem; overflow: hidden; background: var(--fill-bright); }
+  progress::-webkit-progress-bar { background: var(--fill-bright); }
+  progress::-webkit-progress-value { background: var(--accent); border-radius: 1rem; transition: inline-size var(--calm); }
+  /* With no value the work cannot say how far it is, so a light crosses the line instead. */
+  progress:indeterminate {
+    background: linear-gradient(90deg, transparent, var(--accent), transparent) no-repeat, var(--fill-bright);
+    background-size: 40% 100%, auto;
+    animation: crossing 1.5s ease-in-out infinite;
+  }
+  progress:indeterminate::-webkit-progress-bar, progress:indeterminate::-webkit-progress-value { background: none; }
+  @keyframes crossing { from { background-position: -70% 0, 0 0; } to { background-position: 170% 0, 0 0; } }
+  @media (prefers-reduced-motion: reduce) {
+    progress:indeterminate { animation: none; background-position: 50% 0, 0 0; }
+  }
+
+  /* Surfaces. A card is solid. Glass lets what is behind it through. */
+  .card { background: var(--raised); border-radius: var(--round-large); padding: 1.3rem; box-shadow: inset 0 0 0 var(--edge) var(--edge-ink); }
+  .glass, dialog, [popover] {
+    background: var(--glass);
+    -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(1.5);
+    backdrop-filter: blur(var(--glass-blur)) saturate(1.5);
+    border: 1px solid var(--glass-edge);
+    box-shadow: var(--glass-shade);
+  }
+  .glass { border-radius: var(--round-large); }
+
+  /* Settings or results, one to a row: what it is on the left, its control on the right. */
+  .rows { list-style: none; margin: 0 0 1.5rem; padding: 0 1rem; background: var(--raised); border-radius: var(--round-large); box-shadow: inset 0 0 0 var(--edge) var(--edge-ink); }
+  .rows > li { display: flex; align-items: center; justify-content: space-between; gap: 1.5rem; min-height: 3rem; padding: .45rem 0; }
+  .rows > li + li { border-top: 1px solid var(--line); }
+  /* A label in a row gives its words and its control to the row to place. */
+  .rows > li > label:is(label, :has(> input)) { display: contents; font-size: 1em; color: var(--ink); }
+
+  /* A question that stops the app until it is answered:
+       <dialog><h2>…</h2><p>…</p><form method="dialog"><button>…</button></form></dialog>
+     Open it with showModal(). The buttons close it with no script. */
+  dialog {
+    color: var(--ink); padding: 1.3rem; border-radius: var(--round-panel);
+    width: min(30rem, calc(100vw - 3rem));
+    opacity: 0; scale: .94; translate: 0 .8rem;
+    transition: opacity var(--quick), scale var(--calm) var(--settle), translate var(--calm) var(--settle),
+      overlay var(--quick) allow-discrete, display var(--quick) allow-discrete;
+  }
+  dialog[open] { opacity: 1; scale: 1; translate: 0; }
+  @starting-style { dialog[open] { opacity: 0; scale: .94; translate: 0 .8rem; } }
+  dialog::backdrop {
+    background: color-mix(in oklab, var(--ground) 0%, transparent);
+    transition: background var(--calm), overlay var(--calm) allow-discrete, display var(--calm) allow-discrete;
+  }
+  dialog[open]::backdrop { background: color-mix(in oklab, var(--ground) 55%, transparent); }
+  @starting-style { dialog[open]::backdrop { background: color-mix(in oklab, var(--ground) 0%, transparent); } }
+  dialog p { color: var(--quiet); }
+  dialog form[method="dialog"] { display: flex; justify-content: flex-end; gap: .6rem; margin-top: 1.5rem; }
+
+  /* A popup that does not stop the app: a menu, or a note.
+       <button popovertarget="more">More</button>
+       <div popover id="more">…</div> */
+  [popover] {
+    color: var(--ink); padding: .4rem; border-radius: var(--round-large);
+    opacity: 0; scale: .96;
+    transition: opacity var(--quick), scale var(--calm) var(--settle),
+      overlay var(--quick) allow-discrete, display var(--quick) allow-discrete;
+  }
+  [popover]:popover-open { opacity: 1; scale: 1; }
+  @starting-style { [popover]:popover-open { opacity: 0; scale: .96; } }
+  [popover] button { display: block; width: 100%; text-align: left; background: none; padding: .35rem .7rem; box-shadow: none; }
+  [popover] button:hover { background: var(--fill-bright); }
+  /* A note that something happened. It rises from the bottom edge. */
+  [popover].note {
+    inset: auto auto 2rem 50%; translate: -50% 1rem; padding: .6rem 1rem; border-radius: var(--round-large);
+    transition: opacity var(--quick), translate var(--calm) var(--settle),
+      overlay var(--quick) allow-discrete, display var(--quick) allow-discrete;
+  }
+  [popover].note:popover-open { translate: -50% 0; }
+  @starting-style { [popover].note:popover-open { translate: -50% 1rem; } }
+
+  /* Facts: a name and its value to a line. <dl><dt>Version</dt><dd>1.2</dd></dl> */
+  dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: .7rem 2.5rem; margin: 0 0 1.5rem; }
+  dt { color: var(--quiet); }
+  dd { margin: 0; overflow-wrap: anywhere; }
+
+  /* The elements of /kit.js. An app's frame fills the window, and of its
+     pages only the current one shows, from before the elements are ready. */
+  body > clbr-app { grid-area: 1 / 1 / -1 / -1; min-height: 0; }
+  clbr-page { display: block; }
+  clbr-page:not([active]) { display: none; }
+  /* One of the desktop's icons: <clbr-icon name="wifi">. It is as tall as
+     the text beside it, and its lines take the text's colour. */
+  clbr-icon {
+    display: inline-block; flex: none; width: 1.15em; height: 1.15em; vertical-align: -.2em;
+    background: currentColor;
+    -webkit-mask: var(--icon, linear-gradient(transparent, transparent)) center / contain no-repeat;
+    mask: var(--icon, linear-gradient(transparent, transparent)) center / contain no-repeat;
+  }
+  /* The picture of an app or a program in a row. A program's own picture
+     shows whole. An icon or a letter sits on a small tile, so both kinds
+     take the same room and line up down a list. */
+  clbr-mark {
+    flex: none; display: grid; place-items: center; width: 1.75rem; height: 1.75rem;
+    border-radius: 26%; color: var(--ink);
+  }
+  clbr-mark > img { width: 100%; height: 100%; object-fit: contain; -webkit-user-drag: none; }
+  clbr-mark:not(:has(> img)) { background: var(--fill-bright); box-shadow: inset 0 0 0 1px var(--line); }
+  clbr-mark > clbr-icon { width: 58%; height: 58%; }
+  clbr-mark > b { font-size: .85rem; font-weight: var(--strong); color: var(--quiet); }
+  /* The question ask() puts: its words, a field if it has one, its answers. */
+  dialog.clbr-ask form { display: block; margin: 0; }
+  dialog.clbr-ask label { margin-top: 1rem; }
+  dialog.clbr-ask input { width: 100%; }
+  dialog.clbr-ask .answers { display: flex; justify-content: flex-end; gap: .6rem; margin-top: 1.5rem; }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, ::before, ::after, ::backdrop { transition-duration: 0s !important; animation-duration: 0s !important; }
+  }
+}

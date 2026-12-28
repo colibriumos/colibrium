@@ -1,0 +1,23 @@
+body { margin:0; overflow:hidden }
+.fixture {
+  position:absolute; box-sizing:border-box; display:flex; align-items:center; gap:24px;
+  color:#fdf6ee; background:#1c1935; font:20px "DejaVu Sans",sans-serif;
+  font-variant-numeric: tabular-nums; padding:0 32px;
+}
+.fixture svg { display:block; flex:none }
+.fixture small { color:#c2bada; font-size:17px }
+.fixture b { font-weight:600 }
+.fixture .push { margin-left:auto }
+.fixture.bar { background:#101024 }
+.fixture.dock { justify-content:space-between; gap:18px; padding:0 24px }
+.fixture .icon {
+  width:56px; height:56px; display:grid; place-content:center; border-radius:15px;
+  color:#18142a; background:var(--tint);
+}
+.fixture.note { background:#241d40 }
+.fixture.note small { display:block; margin-top:8px }
+.fixture.tile {
+  padding:24px; flex-direction:column; align-items:stretch; justify-content:space-between;
+  gap:0; background:linear-gradient(110deg,#1c1935,#271f43);
+}
+.tile header { display:flex; justify-content:space-between; align-items:center; font-size:23px }

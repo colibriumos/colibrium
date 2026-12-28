@@ -1,0 +1,12 @@
+/* The card under the item in the bar. The desktop draws its glass and
+   hangs it there. It is this wide, and as tall as what it holds. */
+body > main { width: 18rem; padding-block: .9rem; overflow: hidden; }
+
+#where { margin: 0 0 .5rem; color: var(--quiet); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#row { display: flex; align-items: center; gap: 1rem; margin: 0 0 .7rem; max-width: none; }
+#volume { flex: 1; min-width: 0; }
+#figure { width: 4ch; text-align: right; font: 500 .9rem/1 var(--figures); font-variant-numeric: tabular-nums; }
+#quiet { display: flex; align-items: center; gap: .7rem; }
+#trouble { margin: .6rem 0 0; color: var(--quiet); font-size: .9rem; }
+/* The card is small. What went wrong takes the place of the switch. */
+body > main:has(#trouble:not([hidden])) #quiet { display: none; }

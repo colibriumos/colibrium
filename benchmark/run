@@ -1,0 +1,112 @@
+#!/usr/bin/env bash
+# Runs on the NUC under the logged-in user, inside the active test session.
+set -euo pipefail
+cd "$(dirname "$0")"
+export LC_ALL=C
+unit=clbr-scale
+systemctl --user is-active --quiet clbr-wallpaper
+export WAYLAND_DISPLAY=$(systemctl --user show clbr-wallpaper -p Environment --value |
+  tr ' ' '\n' | sed -n 's/^WAYLAND_DISPLAY=//p')
+[[ -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY" ]]
+if systemctl --user is-active --quiet "$unit"; then exit 1; fi
+restore() {
+  systemctl --user stop "$unit" 2>/dev/null || true
+  if ! systemctl --user is-active --quiet clbr-wallpaper; then
+    "${CLBR_HOME:-/opt/colibrium}/start-wallpaper"
+  fi
+}
+trap restore EXIT
+trap 'exit 1' HUP TERM INT
+systemctl --user stop clbr-wallpaper
+logs() { journalctl --user "_SYSTEMD_INVOCATION_ID=$id" -o cat --no-pager; }
+ticks() { awk '$1=="usage_usec"{print $2}' "$group/cpu.stat"; }
+# The compositor redraws whenever a surface changes, so count its CPU time too.
+compositor=$(pgrep -x Hyprland | head -1)
+hz=$(getconf CLK_TCK)
+jiffies() { local s; s=$(<"/proc/$compositor/stat"); s=${s##*) }; set -- $s; echo $((${12}+${13})); }
+# Extra settings to compare, for example EXTRA="JSC_useJIT=0 GSK_RENDERER=ngl".
+extra=()
+for setting in ${EXTRA:-}; do
+  [[ $setting =~ ^[A-Za-z_][A-Za-z0-9_]*=[A-Za-z0-9_.,:/-]*$ ]] || exit 2
+  extra+=(-E "$setting")
+done
+
+run() {
+  local mode=$1 panels=0
+  case $mode in
+    base|parallax|inline3|inline13|omarchy) ;;
+    bar) panels=1 ;;
+    three|hybrid|grouped|still) panels=3 ;;
+    separate|related) panels=13 ;;
+    *) return 1 ;;
+  esac
+  if [[ $mode == omarchy ]]; then
+    # The Omarchy shell (QuickShell) as the baseline. See the README for setup.
+    "$PWD/omarchy-start" "$unit"
+  else
+    systemd-run --user --collect -q --unit="$unit" -p MemoryMax=2G -p MemorySwapMax=0 \
+      -p NoNewPrivileges=yes -p "RestrictAddressFamilies=AF_UNIX AF_NETLINK" -p PrivateNetwork=yes \
+      -E WAYLAND_DISPLAY -E GDK_BACKEND=wayland -E GSK_RENDERER=gl \
+      -E LD_PRELOAD=libgtk4-layer-shell.so.0 -E CLBR_CASE="$mode" "${extra[@]}" "$PWD/scale"
+  fi
+  id=$(systemctl --user show "$unit" -p InvocationID --value)
+  group=/sys/fs/cgroup$(systemctl --user show "$unit" -p ControlGroup --value)
+  for i in {1..80}; do
+    sleep .25
+    if [[ $mode == omarchy ]]; then
+      status=$(hyprctl -i 0 layers)
+      if grep -q omarchy-background <<<"$status" && grep -q 'omarchy-bar,' <<<"$status"; then break; fi
+    else
+      status=$(logs)
+      if grep -q "^bench ready ${SIZE:-3840x2160} @1" <<<"$status" && [[ $(grep -c '^bench panel ' <<<"$status") == "$panels" ]]; then break; fi
+    fi
+    if [[ $i == 80 ]] || ! systemctl --user is-active -q "$unit"; then
+      echo "Failed to render $mode" >&2
+      tail -20 <<<"$status" >&2
+      return 1
+    fi
+  done
+  sleep "${WARMUP:-4}"
+  local start finish before after host_before host_after mem=0 shmem=0 anon=0 samples=6
+  before=$(ticks)
+  host_before=$(jiffies)
+  start=$(date +%s%N)
+  for ((i=0; i<samples; i++)); do
+    sleep 1
+    mem=$((mem+$(<"$group/memory.current")))
+    shmem=$((shmem+$(awk '$1=="shmem"{print $2}' "$group/memory.stat")))
+    anon=$((anon+$(awk '$1=="anon"{print $2}' "$group/memory.stat")))
+  done
+  finish=$(date +%s%N)
+  after=$(ticks)
+  host_after=$(jiffies)
+  mapfile -t pids < "$group/cgroup.procs"
+  local web=0 pss=0
+  # A shell's helper commands can exit between the listing and the read.
+  local name part
+  for p in "${pids[@]}"; do
+    name=$(cat "/proc/$p/comm" 2>/dev/null) || continue
+    part=$(awk '$1=="Pss:"{print $2}' "/proc/$p/smaps_rollup" 2>/dev/null) || continue
+    if [[ $name == WebKitWebProces* ]]; then ((++web)); fi
+    pss=$((pss+${part:-0}))
+  done
+  # Only the cases with the frame counter report a callback rate.
+  local frames fps=nan
+  if [[ $mode != omarchy && $mode != still ]]; then
+    frames=$(logs | grep '^bench frames ' | tail -3)
+    [[ $(wc -l <<<"$frames") == 3 ]]
+    fps=$(awk '{f+=$3; ms+=$4} END{printf "%.1f",1000*f/ms}' <<<"$frames")
+  fi
+  awk -v name="$mode" -v wc="$web" -v m="$mem" -v s="$shmem" -v a="$anon" -v p="$pss" -v n="$samples" \
+      -v cpu="$((after-before))" -v ns="$((finish-start))" -v rate="$fps" \
+      -v host="$((host_after-host_before))" -v hz="$hz" \
+    'BEGIN {printf "%s,%d,%.1f,%.1f,%.1f,%.1f,%.1f,%.1f,%s\n",name,wc,m/n/1048576,s/n/1048576,a/n/1048576,p/1024,cpu*100000/ns,host*100e9/hz/ns,rate}'
+  if [[ ${CAPTURE:-0} == 1 ]]; then
+    grim -s .4 "$mode.png"
+    hyprctl -i 0 layers > "$mode.layers"
+  fi
+  systemctl --user stop "$unit"
+}
+echo "case,web_processes,service_MiB,shared_MiB,anon_MiB,pss_MiB,cpu_pct_one_core,compositor_cpu_pct,raf_per_sec"
+if [[ $# == 0 ]]; then set -- base inline3 inline13 bar three hybrid grouped related separate; fi
+for variant in "$@"; do run "$variant"; done

@@ -1,0 +1,52 @@
+#!/bin/sh
+# Makes the commit that is published: the files as they were last
+# committed, without the notes that are only for whoever works on the
+# desktop. Nothing is checked out and nothing is sent anywhere.
+#
+#   tools/publish "Colibrium 0.2"          one more commit on the branch `publish`
+#   tools/publish --first "Colibrium 0.1"  starts that branch again, with nothing before it
+set -eu
+cd "$(git rev-parse --show-toplevel)"
+
+# Kept out of what is published.
+KEPT_OUT="AGENTS.md JOURNAL.md SYSTEM.md TODO.md"
+
+first=
+if [ "${1:-}" = --first ]; then
+    first=1
+    shift
+fi
+said=${1:?say what this version is, such as "Colibrium 0.2"}
+if [ -n "$(git status --porcelain)" ]; then
+    echo "publish: commit your changes first, so what is published is what was checked" >&2
+    exit 1
+fi
+
+# A list of files of its own, so the one being worked with is left alone.
+list=$(mktemp -u)
+trap 'rm -f "$list"' EXIT
+export GIT_INDEX_FILE="$list"
+git read-tree HEAD
+for path in $KEPT_OUT; do
+    git rm -q --cached --ignore-unmatch -- "$path"
+done
+tree=$(git write-tree)
+unset GIT_INDEX_FILE
+
+# Nothing that is published may point to a file that is not.
+for path in $KEPT_OUT; do
+    if git grep -l -F "$path" "$tree" -- '*.md' >/dev/null; then
+        echo "publish: a published file names $path, which is kept out:" >&2
+        git grep -n -F "$path" "$tree" -- '*.md' | cut -d: -f2- >&2
+        exit 1
+    fi
+done
+
+if [ -z "$first" ] && git rev-parse -q --verify refs/heads/publish >/dev/null; then
+    commit=$(git commit-tree "$tree" -p refs/heads/publish -m "$said")
+else
+    commit=$(git commit-tree "$tree" -m "$said")
+fi
+git branch -f publish "$commit" >/dev/null
+echo "publish: $(git log -1 --format='%h %s' publish), $(git ls-tree -r --name-only publish | wc -l) files, $(git rev-list --count publish) commit(s) on the branch"
+echo "publish: nothing was sent. To send it: git push <remote> publish:main"

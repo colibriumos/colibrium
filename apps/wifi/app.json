@@ -1,0 +1,16 @@
+{
+  "name": "Wi-Fi",
+  "icon": "wifi",
+  "kind": "settings",
+  "about": "Join a network, forget one, turn Wi-Fi off",
+  "words": ["network", "internet", "wireless", "wi-fi", "wifi", "hotspot", "password", "connection", "online"],
+  "access": ["wifi", "wifi.change"],
+  "bar": {
+    "section": "right",
+    "icon": "icon.svg",
+    "text": "",
+    "opens": "popup.html",
+    "size": [400, 720],
+    "refresh": { "page": "refresh.html", "every": 300 }
+  }
+}

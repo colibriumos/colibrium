@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shortcuts</title>
+<link rel="stylesheet" href="/desktop.css">
+<link rel="stylesheet" href="app.css">
+<body>
+  <clbr-app name="Shortcuts">
+    <div slot="tools" id="tools">
+      <input id="find" type="search" placeholder="Search shortcuts" aria-label="Search shortcuts" autocomplete="off" spellcheck="false">
+      <button id="add" class="primary" aria-label="Add a shortcut" title="Add a shortcut">+</button>
+    </div>
+    <clbr-page name="Shortcuts">
+      <shortcuts-panel></shortcuts-panel>
+    </clbr-page>
+  </clbr-app>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

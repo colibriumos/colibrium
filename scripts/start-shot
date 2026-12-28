@@ -1,0 +1,14 @@
+#!/bin/sh
+# Takes a picture of part of the screen: the screen dims and the person
+# drags across what they want. The program is the desktop's own. It reads
+# the screen, which no app and no program held apart can do, and it stays
+# behind as a small program, keep, that holds the picture on the clipboard until
+# something else is copied. Each press gets a service of its own, so the
+# one still holding a picture is not in the way of the next.
+set -eu
+cd "${CLBR_HOME:-/opt/colibrium}"
+exec systemd-run --user --collect -q --unit="clbr-shot-$$" \
+    -E WAYLAND_DISPLAY \
+    ${__EGL_VENDOR_LIBRARY_FILENAMES:+-E __EGL_VENDOR_LIBRARY_FILENAMES} \
+    -E GDK_BACKEND=wayland -E GSK_RENDERER=gl \
+    "$PWD/shot"

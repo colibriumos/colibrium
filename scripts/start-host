@@ -1,0 +1,19 @@
+#!/bin/sh
+# Starts the desktop's host, once: a service that stays and shows the popup
+# of any app that asks, so a popup starts no program. Each popup's page runs
+# in a process of its own. The host has no network. Beside it runs the helper
+# that connects to the internet for the apps it shows.
+set -eu
+cd "${CLBR_HOME:-/opt/colibrium}"
+systemctl --user is-active -q clbr-host.service && exit 0
+net=${XDG_RUNTIME_DIR:?}/clbr-net-host
+systemd-run --user --collect -q --unit=clbr-host \
+    -p NoNewPrivileges=yes -p "RestrictAddressFamilies=AF_UNIX AF_NETLINK AF_INET" -p PrivateNetwork=yes \
+    -E WAYLAND_DISPLAY ${DISPLAY:+-E DISPLAY} ${__EGL_VENDOR_LIBRARY_FILENAMES:+-E __EGL_VENDOR_LIBRARY_FILENAMES} \
+    -E GDK_BACKEND=wayland -E GSK_RENDERER=gl -E "CLBR_NET=$net" \
+    ${CLBR_WIFI_DEVICE:+-E CLBR_WIFI_DEVICE} ${CLBR_BLUETOOTH_ADAPTER:+-E CLBR_BLUETOOTH_ADAPTER} \
+    "$PWD/app" --host "$PWD/apps"
+exec systemd-run --user --collect -q --unit=clbr-net-host \
+    -p NoNewPrivileges=yes -p BindsTo=clbr-host.service -p After=clbr-host.service \
+    -p "ExecStopPost=/usr/bin/rm -f $net" \
+    "$PWD/net" --all "$PWD/apps" "$net" clbr-host.service

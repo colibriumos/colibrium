@@ -1,0 +1,11 @@
+{
+  "name": "Background",
+  "icon": "wallpaper",
+  "kind": "settings",
+  "about": "The picture behind everything",
+  "words": ["wallpaper", "picture", "image", "desktop", "backdrop", "photo", "look"],
+  "surface": "panel",
+  "size": [1560, 680],
+  "glass": true,
+  "access": ["background", "background.change", "look", "look.change"]
+}

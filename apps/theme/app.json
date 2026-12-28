@@ -1,0 +1,11 @@
+{
+  "name": "Theme",
+  "icon": "palette",
+  "kind": "settings",
+  "about": "The look of the desktop: colours, corners and type",
+  "words": ["look", "appearance", "style", "colors", "colours", "accent", "skin", "dark"],
+  "surface": "panel",
+  "size": [1560, 680],
+  "glass": true,
+  "access": ["look", "look.change"]
+}

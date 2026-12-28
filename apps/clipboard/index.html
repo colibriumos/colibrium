@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en" data-open="false">
+<meta charset="utf-8">
+<title>Clipboard</title>
+<link rel="stylesheet" href="/desktop.css">
+<link rel="stylesheet" href="app.css">
+<main>
+  <section id="find" aria-label="What you copied">
+    <label id="field">
+      <clbr-icon name="search"></clbr-icon>
+      <input id="query" type="search" placeholder="Search what you copied" aria-label="Search what you copied"
+        autocomplete="off" spellcheck="false" role="combobox" aria-expanded="true" aria-controls="clips">
+    </label>
+    <ul id="clips" role="listbox" aria-label="What you copied"></ul>
+    <p id="none" role="status" hidden></p>
+    <p id="keys">Enter pastes. Ctrl with a number pastes that row. Ctrl with Backspace forgets it.</p>
+  </section>
+</main>
+<script type="module" src="app.js"></script>

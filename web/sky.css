@@ -1,0 +1,52 @@
+* { box-sizing: border-box; }
+body { margin: 0; background: #100e32; overflow: hidden; user-select: none; }
+main {
+  position: absolute; inset: 0; overflow: hidden;
+  /* The sun's glow is part of the sky. A blurred shadow on the sun itself
+     would be repainted every frame it moves. */
+  background:
+    radial-gradient(circle at 50% 45%, #ffac4138 14vh, #ffac412a 15vh, #ffac411a 16.25vh, #ffac410d 17.5vh, #ffac4106 18.75vh, #ffac4102 20vh, #ffac4101 21.25vh, #ffac4100 23vh),
+    radial-gradient(circle at 50% 45%, #ff7b432e 14vh, #ff7b432a 15vh, #ff7b431a 19.5vh, #ff7b430d 24vh, #ff7b4306 28.5vh, #ff7b4302 33vh, #ff7b4301 37.5vh, #ff7b4300 43.8vh),
+    radial-gradient(ellipse 44% 58% at 50% 56%, #ff943acc, transparent 76%),
+    linear-gradient(#0f1035, #532e77 25%, #c3517e 43%, #ff8269 56%, #ffb573 69%);
+}
+#sun {
+  position: absolute; left: 50%; top: 45%; margin: -15vh; width: 30vh; height: 30vh;
+  border-radius: 50%;
+  background: linear-gradient(#fff9c0, #ffcd70 60%, #ff9c52);
+}
+#stars i {
+  position: absolute; background: #fff4e6; border-radius: 50%;
+  width: var(--size); height: var(--size);
+  opacity: .55;
+}
+#stars i:nth-child(10n + 1) {
+  animation-name: glint; animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite; animation-direction: alternate;
+}
+@keyframes glint { from { opacity: .12 } to { opacity: .96 } }
+/* The ranges overhang both sides so parallax never uncovers an edge. */
+#mountains svg { position: absolute; left: -3.125%; width: 106.25%; }
+#mountains svg, #sun { transition: transform 650ms ease-out; }
+#lake {
+  position: absolute; inset: 66% 0 0; overflow: hidden;
+  background:
+    repeating-linear-gradient(#ffbc9910 0 .08vh, transparent .11vh .42vh),
+    radial-gradient(ellipse 35% 100% at top, #ff966e, transparent 94%),
+    linear-gradient(#ae527e, #612e66 45%, #201b4b 90%, #131235);
+}
+#lake::before {
+  content: ""; position: absolute; inset: 0;
+  background: radial-gradient(ellipse 9% 97% at top, #ffe696, #ffa96880 44%, transparent 100%);
+}
+/* Keep the moving pixels above the static scene so WebKit can flatten it. */
+#reflection { position: absolute; inset: 68.6% 0 0; }
+#reflection svg {
+  position: absolute; top: 0; width: 26%; height: 100%; left: 37%;
+  animation: shimmer 3.6s ease-in-out infinite alternate;
+}
+@keyframes shimmer {
+  from { transform: translate3d(-.55vw, 0, 0) scaleX(.92); opacity: .42; }
+  to   { transform: translate3d(.55vw, .6vh, 0) scaleX(1.08); opacity: .9; }
+}
+.paused * { transition: none !important; }

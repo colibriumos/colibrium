@@ -1,0 +1,7 @@
+/* Power only lays out what the kit draws. */
+clbr-page { max-width: 40rem; margin-inline: auto; }
+power-rest, power-menu { display: block; }
+clbr-icon { font-size: 1.15rem; color: var(--quiet); }
+clbr-row[data-asked] { color: var(--warn); }
+clbr-row[data-asked] clbr-icon { color: inherit; }
+.trouble { margin: -.75rem 1rem 1.25rem; color: var(--danger); font-size: .9rem; }

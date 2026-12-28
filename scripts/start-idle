@@ -1,0 +1,50 @@
+#!/bin/sh
+# Starts what locks the screen, darkens it and puts the computer to sleep
+# after a time with no keys and no pointer, and locks it before any sleep.
+# The system's idle service, hypridle, does the watching: the compositor
+# tells it when the person is away, and a film or a call that asks to keep
+# the screen on holds it off. Without that package nothing here runs, and
+# the screen locks only when the person asks.
+#
+# The times are the person's, kept with the desktop's other state, one to a
+# line in seconds: "lock 300". Nought is never. The file is read as text
+# here and never run. While the person keeps the computer awake, a file
+# that lasts as long as the login is there, and nothing happens by itself.
+# Run again, this starts the service again with what holds then.
+set -eu
+cd "${CLBR_HOME:-/opt/colibrium}"
+home=$PWD
+command -v hypridle >/dev/null 2>&1 || exit 0
+state=${XDG_STATE_HOME:-$HOME/.local/state}/colibrium/idle
+run=${XDG_RUNTIME_DIR:?}/clbr-idle
+mkdir -p "$run"
+lock=300 screen=600 sleep=1800
+if [ -r "$state" ]; then
+    while read -r name seconds more || [ -n "$name" ]; do
+        [ -z "$more" ] || continue
+        case $seconds in '' | *[!0-9]*) continue ;; esac
+        [ ${#seconds} -le 5 ] || continue
+        [ "$seconds" -eq 0 ] || { [ "$seconds" -ge 60 ] && [ "$seconds" -le 86400 ] && [ $((seconds % 60)) -eq 0 ]; } || continue
+        case $name in
+        lock) lock=$seconds ;;
+        screen) screen=$seconds ;;
+        sleep) sleep=$seconds ;;
+        esac
+    done <"$state"
+fi
+if [ -e "$run/awake" ]; then lock=0 screen=0 sleep=0; fi
+on="hyprctl dispatch 'hl.dsp.dpms({action = \"on\"})'"
+off="hyprctl dispatch 'hl.dsp.dpms({action = \"off\"})'"
+{
+    # Any sleep waits until the compositor says the screen is locked.
+    printf 'general {\n    lock_cmd = %s/start-lock\n    before_sleep_cmd = %s/start-lock\n    after_sleep_cmd = %s\n    inhibit_sleep = 3\n}\n' \
+        "$home" "$home" "$on"
+    [ "$lock" -eq 0 ] || printf 'listener {\n    timeout = %s\n    on-timeout = %s/start-lock\n}\n' "$lock" "$home"
+    [ "$screen" -eq 0 ] || printf 'listener {\n    timeout = %s\n    on-timeout = %s\n    on-resume = %s\n}\n' "$screen" "$off" "$on"
+    [ "$sleep" -eq 0 ] || printf 'listener {\n    timeout = %s\n    on-timeout = systemctl suspend\n}\n' "$sleep"
+} >"$run/hypridle.conf.new"
+mv -f "$run/hypridle.conf.new" "$run/hypridle.conf"
+systemctl --user stop clbr-idle.service 2>/dev/null || true
+systemctl --user reset-failed clbr-idle.service 2>/dev/null || true
+exec systemd-run --user --collect -q --unit=clbr-idle -p Restart=on-failure \
+    -E WAYLAND_DISPLAY hypridle -q -c "$run/hypridle.conf"

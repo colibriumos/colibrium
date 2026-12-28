@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Software</title>
+<link rel="stylesheet" href="/desktop.css">
+<link rel="stylesheet" href="app.css">
+<body>
+  <nav aria-label="Places">
+    <h1>Software</h1>
+    <button type="button" data-place="find" aria-current="page">Find</button>
+    <button type="button" data-place="have">On this computer</button>
+  </nav>
+
+  <header>
+    <input type="search" id="query" aria-label="Search" placeholder="Search apps and packages" autocomplete="off" spellcheck="false" autofocus>
+    <output id="count" aria-live="polite"></output>
+  </header>
+
+  <main>
+    <software-view></software-view>
+  </main>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

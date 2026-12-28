@@ -1,0 +1,111 @@
+/* Theme is a see-through panel in the middle of the screen. On it the
+   themes stand in a row seen from the front, as the pictures do in
+   Background: the one in the middle faces the person, and the ones beside
+   it are turned away and darker.
+
+   Each theme is drawn small with the desktop's own controls. The page sets
+   the theme's values on its picture, so the controls inside take them, and
+   nothing here says what any theme looks like.
+
+   The desktop sets `data-away` on the page when it closes and takes it off
+   when it opens, and the row moves between the two. */
+:root {
+  /* One theme's picture, as wide and as high as the one in the middle. */
+  --wide: 40rem;
+  --high: 22.5rem;
+  --leave: cubic-bezier(.4, 0, 1, 1);
+  /* How far down the row starts. The words under it end above the place of the desktop's notices. */
+  --top: 1.5rem;
+}
+html, body { background: none; }
+body { display: block; }
+body > main { position: fixed; inset: 0; height: auto; padding: 0; border: 0; border-radius: 0; overflow: hidden; background: none; }
+
+#row {
+  position: absolute; left: 0; right: 0; top: var(--top); height: var(--high); margin: 0; padding: 0; list-style: none;
+  perspective: 78rem; outline: none;
+  opacity: 0; transform: scale(.94); transition: transform .11s var(--leave), opacity .09s;
+}
+/* The values of its theme are set on each of these, so everything inside is drawn in that theme. */
+#row > li {
+  position: absolute; left: calc(50% - var(--wide) / 2); top: 0; width: var(--wide); height: var(--high);
+  border-radius: var(--round-panel); overflow: hidden; cursor: pointer;
+  color: var(--ink); font-family: var(--text); font-weight: var(--weight); letter-spacing: var(--tracking);
+  background: radial-gradient(120% 95% at 72% 0%, color-mix(in oklab, var(--accent) 42%, var(--ground)), var(--ground) 62%);
+  box-shadow: 0 1.4rem 3.6rem rgb(0 0 0 / .5);
+  transition: transform .42s var(--settle), filter .3s, opacity .22s;
+}
+/* The one in the middle faces the person. Round it runs a line of the light of the theme the person has now. */
+#row > li[data-at="0"] { z-index: 5; box-shadow: 0 1.6rem 4.4rem rgb(0 0 0 / .6); }
+#row > li::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1.5px; pointer-events: none;
+  background: linear-gradient(to bottom, transparent 20%, color-mix(in oklab, var(--ink) 34%, transparent) 80%), linear-gradient(90deg, rgb(255 255 255 / .16), var(--accent) 28%, var(--glint) 50%, var(--accent) 72%, rgb(255 255 255 / .16));
+  -webkit-mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  opacity: 0; transition: opacity .2s;
+}
+#row > li[data-at="0"]::after { opacity: 1; }
+#row > li[data-at="-1"] { z-index: 4; transform: translateX(-20rem) translateZ(-13rem) rotateY(38deg); filter: brightness(.55); }
+#row > li[data-at="1"] { z-index: 4; transform: translateX(20rem) translateZ(-13rem) rotateY(-38deg); filter: brightness(.55); }
+#row > li[data-at="-2"] { z-index: 3; transform: translateX(-30rem) translateZ(-24rem) rotateY(48deg); filter: brightness(.32); }
+#row > li[data-at="2"] { z-index: 3; transform: translateX(30rem) translateZ(-24rem) rotateY(-48deg); filter: brightness(.32); }
+#row > li[data-at="before"] { z-index: 1; transform: translateX(-37rem) translateZ(-32rem) rotateY(52deg); filter: brightness(.2); opacity: 0; pointer-events: none; }
+#row > li[data-at="after"] { z-index: 1; transform: translateX(37rem) translateZ(-32rem) rotateY(-52deg); filter: brightness(.2); opacity: 0; pointer-events: none; }
+
+/* A small desktop: the bar, a tile and a card. It is drawn
+   a quarter larger than it shows, so its controls are the real ones at a size that fits. */
+.scene { position: absolute; left: 0; top: 0; width: 50rem; height: 28.125rem; zoom: .8; pointer-events: none; font-size: .95rem; line-height: 1.45; }
+/* The bar is drawn as the real one is, from the same values of the theme. */
+.bar {
+  position: absolute; left: 0; right: 0; top: 0; height: 2.67rem; padding: var(--bar-room);
+  display: grid; grid-template-columns: 1fr auto 1fr; align-items: stretch; gap: var(--bar-apart);
+  background: var(--bar-band); box-shadow: var(--bar-band-edge); font-size: .8rem; text-shadow: var(--bar-shade);
+}
+.strip {
+  display: flex; align-items: center; gap: .9rem; padding: 0 .8rem; justify-self: start;
+  background: var(--bar-fill); border-radius: var(--bar-round); box-shadow: var(--bar-edge);
+}
+.strip.left { gap: .15rem; padding: 0 .3rem; }
+.strip.left b { width: 1.6rem; height: 1.5rem; display: grid; place-items: center; border-radius: var(--round); font-weight: var(--weight); color: var(--quiet); }
+.strip.left b.on { background: var(--fill-bright); color: var(--ink); font-weight: var(--strong); }
+.strip.mid { justify-self: center; padding: 0 .6rem; }
+.strip.mid i { width: 1.15rem; height: 1.15rem; border-radius: 50%; background: var(--accent); box-shadow: var(--glow); }
+.strip.right { justify-self: end; font-variant-numeric: tabular-nums; }
+.strip.right i { width: 1px; height: 1rem; background: var(--line); }
+
+.tile {
+  position: absolute; left: 1.2rem; top: 3.3rem; width: 29rem; height: 22.1rem; display: grid; grid-template-columns: 8.4rem 1fr; overflow: hidden;
+  background: var(--glass); border: 1px solid var(--glass-edge); border-radius: var(--round-panel); box-shadow: var(--glass-shade);
+}
+.side { display: grid; gap: .15rem; align-content: start; padding: .6rem; box-shadow: 1px 0 0 var(--line); }
+.side span { padding: .32rem .7rem; border-radius: var(--round); color: var(--quiet); }
+.side span.on { background: var(--pick); color: var(--ink); }
+.main { padding: 1.1rem 1.3rem; min-width: 0; }
+.main h2 { margin-bottom: .8rem; }
+.main .rows { margin-bottom: 1rem; }
+.main .rows > li { min-height: 2.6rem; gap: 1rem; }
+.main input[type="range"] { min-width: 0; width: 7.5rem; }
+.acts { display: flex; gap: .5rem; }
+.card { position: absolute; left: 31.6rem; top: 3.3rem; width: 17.2rem; padding: 1.1rem 1.2rem; border-radius: var(--round-panel); }
+.card h3 { color: var(--ink); font-size: .95rem; margin-bottom: .7rem; }
+.card p { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin: 0; padding: .6rem 0; border-top: 1px solid var(--line); font-size: .85rem; max-width: none; }
+.card .acts { justify-content: flex-end; margin-top: .5rem; }
+
+/* Under the row: the name of the one in the middle, what it is like, and one line on what a press does. */
+#name, #about, #note, #said {
+  position: absolute; left: 0; right: 0; margin: 0; max-width: none; text-align: center;
+  text-shadow: 0 1px 2px rgb(0 0 0 / .9), 0 0 1.1rem rgb(0 0 0 / .8);
+  opacity: 0; transition: opacity .09s;
+}
+#name { top: calc(var(--top) + var(--high) + 1.9rem); font-size: 1.55rem; font-weight: 300; color: var(--ink); }
+#about { top: calc(var(--top) + var(--high) + 4.3rem); font-size: .92rem; color: color-mix(in oklab, var(--ink) 74%, transparent); }
+#note { top: calc(var(--top) + var(--high) + 6rem); font-size: .8rem; color: var(--quiet); }
+#note.wrong { color: var(--ink); }
+#said { top: calc(var(--top) + var(--high) / 2 - 1rem); font-size: 1.05rem; color: var(--ink); }
+#said[hidden] { display: none; }
+
+/* Open. */
+[data-open="true"]:not([data-away]) #row { opacity: 1; transform: none; transition: transform .46s var(--settle), opacity .14s; }
+[data-open="true"]:not([data-away]) :is(#name, #about, #note, #said) { opacity: 1; transition: opacity .2s .08s; }
+@media (prefers-reduced-motion: reduce) {
+  #row, #row > li, #name, #about, #note { transition-duration: .01s !important; transition-delay: 0s !important; }
+}

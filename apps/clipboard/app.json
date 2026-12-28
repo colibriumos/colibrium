@@ -1,0 +1,12 @@
+{
+  "name": "Clipboard",
+  "about": "What you copied lately, to paste again",
+  "icon": "clipboard",
+  "words": ["copy", "paste", "copied", "history"],
+  "surface": "panel",
+  "under": "bar",
+  "again": "tell",
+  "size": [700, 820],
+  "glass": true,
+  "access": ["clipboard"]
+}

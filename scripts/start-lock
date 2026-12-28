@@ -1,0 +1,19 @@
+#!/bin/sh
+# Locks the screen, once: the compositor shows nothing but the lock, on every
+# monitor, until the person's password is given. The lock is a program of
+# the desktop's own and shows only the desktop's own page. Unlike an app's
+# service it may start a program that gains privileges, because the system's
+# password checker is one. If the lock stops without the password, it is
+# started again and the screen stays locked. The session's number lets
+# `loginctl unlock-session` open it for whoever looks after the computer.
+set -eu
+cd "${CLBR_HOME:-/opt/colibrium}"
+systemctl --user is-active -q clbr-lock.service && exit 0
+# Started from an app's service, the session's number is not in the
+# environment. The system knows which session the person's screen is.
+session=${XDG_SESSION_ID:-$(loginctl show-user "$(id -u)" -p Display --value 2>/dev/null || true)}
+exec systemd-run --user --collect -q --unit=clbr-lock \
+    -p Restart=on-failure \
+    -E WAYLAND_DISPLAY ${__EGL_VENDOR_LIBRARY_FILENAMES:+-E __EGL_VENDOR_LIBRARY_FILENAMES} \
+    -E GDK_BACKEND=wayland -E GSK_RENDERER=gl ${session:+-E "XDG_SESSION_ID=$session"} \
+    "$PWD/lock"

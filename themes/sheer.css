@@ -1,0 +1,7 @@
+/* The desktop's own look: glass, hairlines, small corners and light type. */
+:root {
+  /* This theme changes nothing. Copy it, give some of the names in the
+     desktop's look a new value, and put the copy in colibrium/themes in
+     your settings folder. A theme holds values only: a rule, an address
+     or a name the look does not have is left out. */
+}

@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en" data-open="false">
+<meta charset="utf-8">
+<title>Launcher</title>
+<link rel="stylesheet" href="/desktop.css">
+<link rel="stylesheet" href="app.css">
+<main>
+  <div id="bowl" aria-hidden="true"></div>
+  <img id="mark" src="logo.png" alt="">
+  <p id="caption" aria-live="polite"></p>
+  <ul id="ring" aria-label="Programs"></ul>
+  <section id="find" aria-label="Search">
+    <label id="field">
+      <clbr-icon name="search"></clbr-icon>
+      <input id="query" type="search" placeholder="Search apps and settings" aria-label="Search apps and settings"
+        autocomplete="off" spellcheck="false" role="combobox" aria-expanded="true" aria-controls="apps">
+    </label>
+    <ul id="apps" role="listbox" aria-label="Apps and settings"></ul>
+    <p id="none" role="status" hidden></p>
+  </section>
+  <div id="menu" role="menu" hidden></div>
+</main>
+<script type="module" src="app.js"></script>

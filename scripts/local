@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+# Runs the desktop in a window on this machine, for design work.
+# Nothing measured here says anything about the NUC.
+#
+#   scripts/local                 open it as a window
+#   WORKSPACE=11 scripts/local    open it full screen on that workspace of an
+#                                 outer Hyprland session, without taking focus
+#   scripts/local console         from a text console: a session of its own,
+#                                 with SUPER as the modifier key
+#
+# MOD picks the modifier key (default ALT, so the outer session keeps SUPER).
+# CARD names the one graphics card a console session may use, as
+# /dev/dri/card2. It gets that card's monitors and no others, and the open
+# driver draws everything on it.
+set -euo pipefail
+root=$(cd "$(dirname "$0")/.." && pwd)
+home=$root/target/desktop
+cd "$root"
+
+if systemctl --user is-active -q clbr-host.service; then
+    echo "Colibrium is already running on this computer. Close it first." >&2
+    exit 1
+fi
+
+if [[ ${1:-} == run ]]; then
+    if [[ -n ${CARD:-} ]]; then
+        [[ -c $CARD ]] || { echo "$CARD is not a graphics card." >&2; exit 2; }
+        export AQ_DRM_DEVICES=$CARD
+        # Without this the Nvidia driver is tried first, and draws on its own card.
+        export __EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/50_mesa.json
+    fi
+    trap 'systemctl --user stop "clbr-*.service" 2>/dev/null || true' EXIT
+    # HYPRLAND_NO_SD_VARS: the outer session's services keep their own display.
+    CLBR_HOME=$home CLBR_MOD=${MOD:-ALT} CLBR_TERMINAL=${TERMINAL_COMMAND:-foot} HYPRLAND_NO_SD_VARS=1 \
+        start-hyprland -- -c "$home/hyprland.lua" >"$home/hyprland.log" 2>&1
+    exit
+fi
+
+cargo build --locked --release --features web --bin wallpaper --bin app --bin net --bin agent --bin wrap --bin lock --bin shot --bin keep --bin clips
+mkdir -p "$home"
+# Replace files in one step, so a running copy is never written over.
+for file in scripts/{start-app,start-host,start-agent,start-clips,start-lock,start-shot,start-wallpaper,hyprland.lua} target/release/{agent,app,clips,keep,lock,net,shot,wallpaper,wrap}; do
+    cp "$file" "$home/.new" && mv "$home/.new" "$home/$(basename "$file")"
+done
+# The pictures that can go behind everything: every PNG in assets but the mark.
+mkdir -p "$home/backgrounds"
+for picture in assets/*.png; do
+    [[ $picture == assets/logo.png ]] || ln -sfn "$root/$picture" "$home/backgrounds/"
+done
+# A picture that was taken out of assets goes from here too.
+find "$home/backgrounds" -maxdepth 1 -xtype l -delete
+# Linked, so an edit to an app shows as soon as it is saved.
+ln -sfn "$root/apps" "$home/apps"
+ln -sfn "$root/themes" "$home/themes"
+ln -sfn "$root/web" "$home/web"
+
+if [[ ${1:-} == console ]]; then
+    [[ -z ${WAYLAND_DISPLAY:-} ]] || { echo "Run this from a text console, not inside a desktop." >&2; exit 2; }
+    MOD=${MOD:-SUPER} exec "$0" run
+elif [[ -n ${WORKSPACE:-} ]]; then
+    [[ $WORKSPACE =~ ^[0-9]+$ && $root != *[\"\\]* ]] || exit 2
+    hyprctl dispatch "hl.dsp.exec_cmd(\"env MOD=${MOD:-ALT} $root/scripts/local run\", { workspace = \"$WORKSPACE silent\", fullscreen = true })"
+else
+    exec "$0" run
+fi

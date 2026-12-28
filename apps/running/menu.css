@@ -1,0 +1,11 @@
+/* The menu under a program's item in the bar. The desktop draws its glass
+   and hangs it there. It is this wide, and as tall as what it holds. */
+body > main { width: 11rem; padding: .55rem .1rem .1rem; overflow: hidden; }
+running-menu { display: block; }
+/* On glass the entries lie on the glass itself, close together, as in a
+   menu, under the name of the program they are about. */
+clbr-list { margin: 0; }
+clbr-list::part(group) { background: none; }
+clbr-list::part(label) { margin-bottom: .2rem; }
+clbr-row::part(row) { min-height: 2.1rem; padding-block: .3rem; }
+.trouble { margin: .4rem 1rem .6rem; color: var(--danger); font-size: .9rem; }

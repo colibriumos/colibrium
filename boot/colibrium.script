@@ -1,0 +1,54 @@
+# What the computer shows while it starts and while it stops: the desktop's
+# mark on black, and a thin ring round it with one bright stretch that goes
+# round. Plymouth runs this. tools/boot makes the two pictures.
+
+Window.SetBackgroundTopColor(0, 0, 0);
+Window.SetBackgroundBottomColor(0, 0, 0);
+
+# Sizes follow the screen's height, as on the login screen. The mark is as
+# large as in the picture the loader shows before this, so it does not move
+# when this takes over.
+high = Window.GetHeight();
+side = Math.Int(high * 0.15);
+field = Math.Int(side * 1000 / 680);
+middle.x = Window.GetX() + Window.GetWidth() / 2;
+middle.y = Window.GetY() + Window.GetHeight() / 2;
+
+mark.image = Image("mark.png").Scale(side, side);
+mark.sprite = Sprite(mark.image);
+mark.sprite.SetPosition(middle.x - side / 2, middle.y - side / 2, 2);
+
+ring.image = Image("ring.png").Scale(field, field);
+ring.sprite = Sprite(ring.image);
+ring.sprite.SetPosition(middle.x - field / 2, middle.y - field / 2, 1);
+ring.sprite.SetOpacity(0);
+
+# Called fifty times a second. The ring comes up over the first half second
+# and makes one turn in two seconds.
+turned = 0;
+shown = 0;
+fun refresh() {
+    turned += 0.063;
+    if (shown < 1) {
+        shown += 0.04;
+        if (shown > 1) shown = 1;
+        ring.sprite.SetOpacity(shown);
+    }
+    ring.sprite.SetImage(ring.image.Rotate(turned));
+}
+Plymouth.SetRefreshFunction(refresh);
+
+# A question the system asks while it starts, such as a disk's password, is
+# shown under the mark with dots for what is typed.
+fun ask(prompt, dots) {
+    line = prompt + "  ";
+    for (at = 0; at < dots; at++) line += "*";
+    question.image = Image.Text(line, 0.92, 0.92, 0.94);
+    question.sprite = Sprite(question.image);
+    question.sprite.SetPosition(middle.x - question.image.GetWidth() / 2, middle.y + field / 2 + 24, 3);
+}
+fun back() {
+    question.sprite = Sprite();
+}
+Plymouth.SetDisplayPasswordFunction(ask);
+Plymouth.SetDisplayNormalFunction(back);

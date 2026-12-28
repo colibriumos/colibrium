@@ -1,0 +1,8 @@
+{
+  "name": "Gallery",
+  "icon": "shapes",
+  "about": "The parts apps are built from",
+  "words": ["kit", "components", "design", "elements"],
+  "access": ["notifications.send"],
+  "glass": true
+}

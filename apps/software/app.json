@@ -1,0 +1,7 @@
+{
+  "name": "Software",
+  "icon": "package",
+  "about": "Find, install and remove apps",
+  "words": ["install", "uninstall", "remove", "packages", "apps", "store", "update", "download"],
+  "access": ["packages", "packages.community", "packages.change"]
+}

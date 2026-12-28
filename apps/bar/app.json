@@ -1,0 +1,8 @@
+{
+  "name": "Bar",
+  "role": "bar",
+  "surface": "bar",
+  "height": 48,
+  "glass": true,
+  "access": ["workspaces", "bar.items", "launcher", "awake"]
+}

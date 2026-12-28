@@ -1,0 +1,14 @@
+#!/bin/sh
+# The screen before anyone is logged in. The login service, greetd, runs
+# this as its own account, which has nothing of anyone's: a compositor with
+# no shortcuts, and in it the desktop's login screen. When the screen ends,
+# the compositor ends, and the login service starts the person's session or
+# shows the screen again. What the programs here keep goes to a folder that
+# is emptied when they end.
+set -eu
+here=$(cd -P -- "$(dirname -- "$0")" && pwd)
+kept=${XDG_RUNTIME_DIR:?}/clbr-login
+mkdir -p "$kept"
+export XDG_CACHE_HOME="$kept" XDG_CONFIG_HOME="$kept" XDG_DATA_HOME="$kept" XDG_STATE_HOME="$kept"
+export XDG_SESSION_TYPE=wayland CLBR_HOME="$here"
+exec start-hyprland -- -c "$here/greeter.lua" >"$kept/hyprland.log" 2>&1

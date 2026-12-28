@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=Colibrium
+Description=The desktop's mark on black, with a line of light that goes round it.
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/colibrium
+ScriptFile=/usr/share/plymouth/themes/colibrium/colibrium.script

@@ -1,0 +1,8 @@
+/* The card under the item in the bar. The desktop draws its glass and
+   hangs it there. It is this wide, and as tall as what it holds. */
+body > main { width: 21rem; padding-block: .9rem .2rem; overflow: hidden auto; }
+/* On glass the groups are a shade of the glass, not solid cards, and the rows sit closer. */
+clbr-list::part(group), .code { background: var(--fill); }
+clbr-list { margin-bottom: .9rem; }
+clbr-row::part(row) { min-height: 2.5rem; }
+clbr-empty { padding-block: .6rem 1.2rem; }

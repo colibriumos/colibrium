@@ -1,0 +1,14 @@
+#!/bin/sh
+# Starts the desktop's agent, once: the service that asks for your password
+# when the system needs one, and installs and removes software once you give
+# it. It shows no page and runs no app's code. Unlike an app's service it
+# keeps the network and may start a program that gains privileges, because
+# pacman needs both. The session's number tells the system whose screen the
+# password card is on.
+set -eu
+cd "${CLBR_HOME:-/opt/colibrium}"
+systemctl --user is-active -q clbr-agent.service && exit 0
+exec systemd-run --user --collect -q --unit=clbr-agent \
+    -p Restart=on-failure \
+    -E WAYLAND_DISPLAY -E GDK_BACKEND=wayland -E GSK_RENDERER=cairo -E XDG_SESSION_ID \
+    "$PWD/agent" "$PWD/apps"

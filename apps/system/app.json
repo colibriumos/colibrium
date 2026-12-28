@@ -1,0 +1,8 @@
+{
+  "name": "System",
+  "icon": "settings",
+  "kind": "settings",
+  "about": "What each app may do, and this computer",
+  "words": ["permissions", "access", "privacy", "security", "about", "settings"],
+  "access": ["access.manage"]
+}

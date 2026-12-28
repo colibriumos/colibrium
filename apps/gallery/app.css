@@ -1,0 +1,42 @@
+/* The gallery only lays things out and sets a scene for the glass to sit on.
+   The frame and every part come from /desktop.css. */
+
+/* A second theme, to show what a theme is: the same variables, set again. */
+:root[data-theme="light"] {
+  --ground: #f1f0ee;
+  --raised: #ffffff;
+  --line: #d5d4d1;
+  --ink: #161316;
+  --quiet: #6b696f;
+  --danger: #d3261a;
+  --good: #1f7a45;
+  --glass-shade: 0 1.2rem 3rem rgb(0 0 0 / .16);
+  color-scheme: light;
+}
+
+clbr-page { max-width: 44rem; }
+.aside { color: var(--quiet); font-size: .9rem; margin: -.75rem 1rem 1.5rem; }
+clbr-row :is(input:not([type="checkbox"]), select, progress) { width: 13rem; }
+output { color: var(--quiet); font-variant-numeric: tabular-nums; }
+
+/* The logo's own colours, with the logo itself to pass behind the glass. */
+#scene {
+  position: relative; overflow: hidden; container-type: inline-size;
+  height: 17rem; margin-bottom: 1.25rem; border-radius: var(--round-large); display: grid; place-items: center;
+  background: linear-gradient(#111113, #2a172a 78%, #151517);
+}
+#mark {
+  position: absolute; top: 50%; left: 5%; width: 9rem; margin-top: -4.5rem;
+  animation: cross 9s ease-in-out infinite alternate paused;
+}
+#scene.moving #mark { animation-play-state: running; }
+@keyframes cross { to { translate: calc(90cqi - 9rem); } }
+#pane { position: relative; width: min(19rem, 80%); padding: 1.1rem 1.3rem; }
+#pane :is(h2, p) { margin: 0; }
+
+pre { margin: 1rem 0 0; padding: 1rem 1.25rem; border-radius: var(--round-large); background: var(--raised); color: var(--quiet); overflow: auto; }
+/* The menu opens under its button where the engine can place it there. */
+@supports (anchor-name: --more) {
+  #more { anchor-name: --more; }
+  #menu { position-anchor: --more; inset: auto; top: anchor(bottom); right: anchor(right); margin: .4rem 0 0; min-width: 11rem; }
+}

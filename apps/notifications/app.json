@@ -1,0 +1,8 @@
+{
+  "name": "Notifications",
+  "role": "notifications",
+  "surface": "corner",
+  "size": [440, 900],
+  "glass": true,
+  "access": ["notifications"]
+}

@@ -1,0 +1,25 @@
+# What the build makes.
+/target/
+
+# What editors, tools and systems leave behind.
+.DS_Store
+Thumbs.db
+*.swp
+*~
+*.orig
+*.rej
+*.log
+__pycache__/
+*.pyc
+node_modules/
+.idea/
+.vscode/
+
+# Never in the repository: passwords and keys.
+.env
+.env.*
+*.pem
+*.key
+
+# An assistant's settings for one computer.
+.claude/settings.local.json

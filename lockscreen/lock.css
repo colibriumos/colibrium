@@ -1,0 +1,146 @@
+/* The screen that covers everything until the person gives their password.
+   It takes its colours, corners, type and glass from the look, as any
+   page does, so a theme changes it too. Every size follows the height of
+   the screen: 1rem is 18 pixels on a screen 1440 high, and the same share
+   of any other. */
+html { font-size: 1.25vh; }
+body {
+  display: block; margin: 0; height: 100vh; overflow: hidden;
+  background: #000; color: var(--ink);
+  font-family: var(--text); font-weight: var(--weight); letter-spacing: var(--tracking);
+  cursor: default; user-select: none; -webkit-user-select: none;
+}
+#behind { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+/* A little dark over the top and the bottom of the picture, so the words
+   read on a bright one too. */
+body::before {
+  content: ""; position: fixed; inset: 0; z-index: 1;
+  background: linear-gradient(180deg, rgb(0 0 0 / .34), rgb(0 0 0 / .06) 40%, rgb(0 0 0 / .06) 58%, rgb(0 0 0 / .5));
+}
+#top, #door, #corner { position: fixed; z-index: 2; }
+p { margin: 0; }
+/* The look draws a button and a field as a control in an app. Here each is drawn below. */
+button, input { all: unset; box-sizing: border-box; }
+button { cursor: pointer; }
+
+/* One of the desktop's icons, in the colour of the words around it. */
+.icon {
+  display: inline-block; flex: none; width: 1.15em; height: 1.15em; background: currentColor;
+  -webkit-mask: var(--icon) center / contain no-repeat; mask: var(--icon) center / contain no-repeat;
+}
+#mark { --icon: url(/icons/lock.svg); }
+.key { --icon: url(/icons/key-round.svg); }
+#go .icon { --icon: url(/icons/arrow-right.svg); }
+.keyboard { --icon: url(/icons/keyboard.svg); }
+.power { --icon: url(/icons/power.svg); }
+.restart { --icon: url(/icons/rotate-cw.svg); }
+
+/* The time, large, with the day under it. */
+#top {
+  top: 6rem; left: 0; right: 0; display: grid; justify-items: center;
+  text-shadow: 0 .1rem 1.6rem rgb(0 0 0 / .35);
+}
+#mark { width: 3.4rem; height: 3.4rem; }
+#hour {
+  margin-top: 2.6rem; font-size: 15rem; line-height: .86; font-weight: var(--strong);
+  letter-spacing: -.02em; white-space: nowrap; position: relative;
+}
+/* Morning or afternoon, where the time is told in twelve hours. It stands
+   beside the digits, which stay in the middle. */
+#hour small { position: absolute; left: 100%; bottom: .32em; font-size: .2em; font-weight: var(--weight); letter-spacing: 0; margin-left: .6em; }
+#day { margin-top: .5rem; font-size: 2.7rem; }
+
+/* The name, and the field under it. */
+#door {
+  left: 50%; bottom: 12.8rem; width: min(41.5rem, 92vw); translate: -50% 0;
+  display: grid; justify-items: center;
+}
+#who { font-size: 2.7rem; margin-bottom: 1.9rem; text-shadow: 0 .1rem 1.2rem rgb(0 0 0 / .45); cursor: default; }
+#who.several { cursor: pointer; }
+.field {
+  display: flex; align-items: center; gap: 1.2rem; width: 100%; height: 5.7rem; padding: 0 1rem 0 2rem;
+  border-radius: calc(var(--round-panel) * 1.6);
+  background: var(--glass);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(1.25); backdrop-filter: blur(var(--glass-blur)) saturate(1.25);
+  box-shadow: inset 0 0 0 1px var(--glass-edge), var(--glass-shade);
+  transition: box-shadow var(--quick);
+}
+.field:focus-within { box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--ink) 26%, transparent), var(--glass-shade); }
+.field .key { width: 2.2rem; height: 2.2rem; opacity: .9; }
+#password {
+  flex: 1; min-width: 0; height: 100%; color: var(--ink); caret-color: var(--ink); font-size: 1.85rem;
+  cursor: text; user-select: text; -webkit-user-select: text;
+}
+#password::placeholder { color: color-mix(in oklab, var(--ink) 82%, transparent); }
+#go {
+  display: grid; place-items: center; width: 3.8rem; height: 3.8rem; flex: none;
+  border-radius: var(--round-large); background: var(--accent); color: var(--on-accent);
+  box-shadow: var(--glow); transition: filter var(--quick), opacity var(--quick);
+}
+#go .icon { width: 2rem; height: 2rem; }
+#go:hover { filter: brightness(1.12); }
+#go:focus-visible, #power:focus-visible, #ways button:focus-visible, #who:focus-visible {
+  outline: 2px solid var(--ink); outline-offset: 2px;
+}
+/* While the password is checked the arrow turns, and nothing more is typed. */
+.checking #go .icon { --icon: url(/icons/loader-circle.svg); animation: turn .8s linear infinite; }
+.checking #go { filter: saturate(.7); }
+.checking #password { opacity: .6; }
+#said {
+  position: absolute; top: 100%; margin-top: 1.2rem; width: max-content; max-width: min(46rem, 92vw);
+  font-size: 1.5rem; line-height: 1.3; text-align: center; text-wrap: balance;
+  text-shadow: 0 .1rem 1rem rgb(0 0 0 / .7);
+}
+#said.warn { color: var(--warn); }
+
+/* The keyboard, Wi-Fi and the power button, in the corner. */
+#corner {
+  right: 3.4rem; bottom: 3.6rem; display: flex; align-items: center; gap: 2.4rem;
+  font-size: 2rem; text-shadow: 0 .1rem 1rem rgb(0 0 0 / .5);
+}
+#corner [hidden] { display: none; }
+#layout { display: flex; align-items: center; gap: .9rem; }
+#layout b { font-weight: var(--weight); }
+#layout .icon, #wifi, #power .icon { width: 2.6rem; height: 2.6rem; }
+#wifi { --icon: url(/icons/wifi.svg); }
+#wifi[data-bars="0"] { --icon: url(/icons/wifi-zero.svg); }
+#wifi[data-bars="1"] { --icon: url(/icons/wifi-low.svg); }
+#wifi[data-bars="2"] { --icon: url(/icons/wifi-high.svg); }
+#wifi[data-bars="off"] { --icon: url(/icons/wifi-off.svg); opacity: .7; }
+#power { display: grid; place-items: center; padding: .5rem; margin: -.5rem; border-radius: var(--round-large); }
+#power:hover, #power[aria-expanded="true"] { background: var(--fill-bright); }
+#ways {
+  position: absolute; right: -.6rem; bottom: 4.6rem; margin: 0; padding: .6rem; list-style: none; width: max-content;
+  border-radius: var(--round-panel); background: var(--glass);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(1.25); backdrop-filter: blur(var(--glass-blur)) saturate(1.25);
+  box-shadow: inset 0 0 0 1px var(--glass-edge), var(--glass-shade);
+  font-size: 1.7rem; text-shadow: none;
+  transform-origin: 100% 100%; animation: rise var(--quick) ease-out;
+}
+#ways button {
+  display: flex; align-items: center; gap: 1.1rem; width: 100%; padding: .9rem 2.6rem .9rem 1.2rem;
+  border-radius: var(--round); text-align: left;
+}
+#ways button:hover, #ways button:focus-visible { background: var(--pick); }
+#lost { padding: .8rem 1.2rem .5rem; color: var(--quiet); font-size: 1.35rem; }
+
+/* The screen arrives once: the time settles into place, then the field. */
+#top, #door, #corner { animation: arrive var(--calm) ease-out both; }
+#door { animation-delay: .06s; }
+#corner { animation-delay: .12s; }
+/* A wrong password shakes the field, as a head shaken. */
+.field.wrong { animation: shake .36s ease-in-out; }
+/* The right one: the words lift away before the desktop shows. */
+.open #top, .open #door, .open #corner { animation: leave var(--quick) ease-in both; }
+
+@keyframes arrive { from { opacity: 0; transform: translateY(.9rem); } }
+@keyframes leave { to { opacity: 0; transform: translateY(-.7rem); } }
+@keyframes rise { from { opacity: 0; transform: scale(.96); } }
+@keyframes turn { to { rotate: 1turn; } }
+@keyframes shake {
+  20% { transform: translateX(-.9rem); } 40% { transform: translateX(.8rem); }
+  60% { transform: translateX(-.5rem); } 80% { transform: translateX(.3rem); }
+}
+@media (prefers-reduced-motion: reduce) {
+  #top, #door, #corner, .field.wrong, #ways { animation: none; }
+}

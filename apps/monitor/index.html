@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Monitor</title>
+<link rel="stylesheet" href="app.css">
+<body>
+  <main id="meters" hidden>
+    <section>
+      <h1>Processor</h1>
+      <p class="figure"><span id="load">0</span><i>%</i></p>
+      <p id="threads"></p>
+      <svg id="load-ridge" viewBox="0 0 59 100" preserveAspectRatio="none" role="img" aria-label="Processor use over the last minute">
+        <defs>
+          <linearGradient id="ember" x2="0" y2="1">
+            <stop offset="0" stop-color="#fa472e" stop-opacity=".9"/>
+            <stop offset="1" stop-color="#2a172a" stop-opacity=".35"/>
+          </linearGradient>
+        </defs>
+        <path fill="url(#ember)"/>
+      </svg>
+    </section>
+    <section>
+      <h1>Memory</h1>
+      <p class="figure"><span id="used">0</span><i>GiB</i></p>
+      <p id="total"></p>
+      <svg id="used-ridge" viewBox="0 0 59 100" preserveAspectRatio="none" role="img" aria-label="Memory in use over the last minute">
+        <defs>
+          <linearGradient id="lilac" x2="0" y2="1">
+            <stop offset="0" stop-color="#9c9ca3" stop-opacity=".75"/>
+            <stop offset="1" stop-color="#303034" stop-opacity=".3"/>
+          </linearGradient>
+        </defs>
+        <path fill="url(#lilac)"/>
+      </svg>
+    </section>
+  </main>
+
+  <main id="gate" hidden>
+    <h1>Monitor</h1>
+    <p id="reason"></p>
+    <button type="button" id="show">Show processor and memory use</button>
+  </main>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

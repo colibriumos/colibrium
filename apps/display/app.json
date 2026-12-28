@@ -1,0 +1,15 @@
+{
+  "name": "Display",
+  "icon": "monitor",
+  "kind": "settings",
+  "about": "Brightness, text size, scale and where each monitor sits",
+  "words": ["monitor", "screen", "brightness", "resolution", "scale", "text size", "font size", "refresh rate", "zoom", "hdmi"],
+  "access": ["displays", "displays.change"],
+  "bar": {
+    "section": "right",
+    "icon": "icon.svg",
+    "text": "",
+    "opens": "popup.html",
+    "size": [460, 860]
+  }
+}

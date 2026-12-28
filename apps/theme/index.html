@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en" data-open="false">
+<meta charset="utf-8">
+<title>Theme</title>
+<link rel="stylesheet" href="/desktop.css">
+<link rel="stylesheet" href="app.css">
+<main>
+  <ul id="row" role="listbox" aria-label="Themes" tabindex="0"></ul>
+  <p id="name" aria-live="polite"></p>
+  <p id="about"></p>
+  <p id="note"></p>
+  <p id="said" role="status" hidden></p>
+</main>
+<!-- One theme, drawn small with the desktop's own controls. The page fills in the theme's values round it. -->
+<template id="scene">
+  <div class="scene" inert aria-hidden="true">
+    <div class="bar">
+      <div class="strip left"><b class="on">1</b><b>2</b><b>3</b></div>
+      <div class="strip mid"><i></i></div>
+      <div class="strip right"><span>50%</span><i></i><span>Sun, Dec 27</span><span>11:14 PM</span></div>
+    </div>
+    <div class="tile">
+      <div class="side"><span>Wi-Fi</span><span class="on">Sound</span><span>Display</span><span>Background</span></div>
+      <div class="main">
+        <h2>Sound</h2>
+        <ul class="rows">
+          <li><span>Volume</span><input type="range" value="62" tabindex="-1"></li>
+          <li><span>Mute</span><input type="checkbox" role="switch" tabindex="-1"></li>
+          <li><span>Play a sound when it changes</span><input type="checkbox" role="switch" checked tabindex="-1"></li>
+        </ul>
+        <div class="acts"><button class="primary" tabindex="-1">Test the speakers</button><button tabindex="-1">Reset</button></div>
+      </div>
+    </div>
+    <div class="card glass">
+      <h3>Weather asks to do these things</h3>
+      <p><span>Show a line of text in the bar</span><input type="checkbox" role="switch" checked tabindex="-1"></p>
+      <p><span>Send you notices</span><input type="checkbox" role="switch" tabindex="-1"></p>
+      <div class="acts"><button tabindex="-1">Don't allow</button><button class="primary" tabindex="-1">Allow</button></div>
+    </div>
+  </div>
+</template>
+<script type="module" src="app.js"></script>

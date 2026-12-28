@@ -1,0 +1,16 @@
+{
+  "name": "Sound",
+  "icon": "volume-2",
+  "kind": "settings",
+  "about": "Volume and mute",
+  "words": ["volume", "audio", "mute", "speakers", "loud", "quiet"],
+  "surface": "sign",
+  "glass": true,
+  "access": ["sound", "sound.change"],
+  "bar": {
+    "section": "right",
+    "icon": "icon.svg",
+    "text": "Sound",
+    "opens": "popup.html"
+  }
+}

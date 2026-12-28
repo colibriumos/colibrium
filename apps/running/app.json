@@ -1,0 +1,16 @@
+{
+  "name": "Running",
+  "icon": "layers-2",
+  "kind": "settings",
+  "about": "Programs that keep running after their window is closed, and closing them",
+  "words": ["background", "quit", "close", "hidden", "programs", "memory", "window"],
+  "access": ["programs.running", "programs.quit", "apps.open"],
+  "bar": {
+    "section": "right",
+    "icon": "icon.svg",
+    "text": "",
+    "each": "program",
+    "menu": "menu.html",
+    "size": [280, 360]
+  }
+}

@@ -1,0 +1,54 @@
+#!/usr/bin/env python3
+"""Makes the pictures of the start-up screen in boot/ from the desktop's mark,
+assets/logo.png. Run it from the project's folder when the mark changes. It
+needs ImageMagick.
+
+    tools/boot
+
+mark.png    the mark, with its disc in the very middle of the picture
+ring.png    a thin ring round the disc with one bright stretch, which the
+            start-up screen turns round it
+splash.bmp  the mark on black, for the moment before the system can draw
+"""
+import math, pathlib, subprocess, tempfile
+
+root = pathlib.Path(__file__).resolve().parent.parent
+out = root / "boot"
+# The mark is 680 wide. Its disc is 517 across and sits 7 to the left of the middle.
+SIDE, SHIFT = 680, 7
+# The ring, in the mark's own measure, on a picture large enough to hold it.
+FIELD, RADIUS, LINE, COLOUR = 1000, 318, 5, "#fb482d"
+# The bright stretch: how many degrees long, drawn in pieces. It is brightest
+# in its middle and fades to nothing at both ends, so it looks right
+# whichever way it is turned.
+LONG, PIECE = 120, 2
+# How tall the mark is in the picture shown before the system draws: 15 parts
+# in 100 of a screen 2160 high, which is what the start-up screen then draws.
+EARLY = 324
+
+def run(*args):
+    subprocess.run(["magick", *map(str, args)], check=True)
+
+run(root / "assets/logo.png", "-background", "none", "-gravity", "center",
+    "-extent", f"{SIDE}x{SIDE}-{SHIFT}+0", "-strip", out / "mark.png")
+
+def point(angle):
+    turn = math.radians(angle)
+    return FIELD / 2 + RADIUS * math.cos(turn), FIELD / 2 + RADIUS * math.sin(turn)
+
+pieces = [f'<circle cx="{FIELD / 2}" cy="{FIELD / 2}" r="{RADIUS}" fill="none" stroke="{COLOUR}" '
+          f'stroke-opacity=".13" stroke-width="{LINE}"/>']
+for at in range(0, LONG, PIECE):
+    (x1, y1), (x2, y2) = point(at - .4), point(at + PIECE)
+    shown = math.sin(math.pi * (at + PIECE / 2) / LONG) ** 2
+    pieces.append(f'<path d="M{x1:.2f} {y1:.2f}A{RADIUS} {RADIUS} 0 0 1 {x2:.2f} {y2:.2f}" fill="none" '
+                  f'stroke="{COLOUR}" stroke-opacity="{shown:.3f}" stroke-width="{LINE}"/>')
+drawn = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{FIELD}" height="{FIELD}" '
+         f'viewBox="0 0 {FIELD} {FIELD}">{"".join(pieces)}</svg>')
+with tempfile.TemporaryDirectory() as work:
+    ring = pathlib.Path(work) / "ring.svg"
+    ring.write_text(drawn)
+    run("-background", "none", ring, "-strip", out / "ring.png")
+
+run(out / "mark.png", "-resize", f"{EARLY}x{EARLY}", "-background", "black", "-alpha", "remove",
+    "-alpha", "off", "-strip", f"BMP3:{out / 'splash.bmp'}")

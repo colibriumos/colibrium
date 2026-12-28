@@ -1,0 +1,11 @@
+case,web_processes,service_MiB,shared_MiB,anon_MiB,pss_MiB,cpu_pct_one_core,compositor_cpu_pct,raf_per_sec
+still,1,489.1,336.2,134.8,307.4,0.7,0.0,nan
+omarchy,0,419.6,261.7,145.2,224.4,4.2,0.0,nan
+omarchy,0,411.7,261.7,145.4,226.6,4.3,0.0,nan
+still,1,490.0,337.0,135.1,307.4,0.7,0.0,nan
+still,1,489.6,336.8,134.3,306.7,0.7,0.2,nan
+omarchy,0,524.3,373.9,145.5,226.6,4.2,0.0,nan
+omarchy,0,495.2,342.7,145.7,224.7,4.2,0.0,nan
+grouped,1,554.2,382.6,151.7,330.2,24.7,5.6,59.8
+grouped,1,567.3,401.5,145.7,323.2,26.3,5.6,59.8
+omarchy,0,418.4,261.8,145.2,223.6,4.1,0.0,nan

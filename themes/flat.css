@@ -1,0 +1,39 @@
+/* No glass, no blur, no lines and no shadows. Sheets of near black that are all but solid, heavier type and a bar from edge to edge. */
+:root {
+  --ground: #0e0f12;
+  --ink: #eef1f5;
+  --quiet: #9aa5b3;
+  --accent: #5b9dff;
+  --on-accent: #0b1220;
+  --glint: #a9cbff;
+
+  --raised: #17191e;
+  --line: #22252b;
+  --fill: #22252b;
+  --fill-bright: #2f333b;
+  --pick: #22252b;
+
+  --weight: 450;
+  --strong: 650;
+
+  --round: 2px;
+  --round-large: 2px;
+  --round-panel: 2px;
+  --round-knob: 2px;
+  --knob: #eef1f5;
+  --knob-on: #0b1220;
+
+  /* A window is one colour, 95 parts in 100 solid, and nothing behind it is blurred. */
+  --glass-blur: 0px;
+  --glass-tint: rgb(14 15 18 / .95);
+  --glass-edge: transparent;
+  --glass: var(--glass-tint);
+  --glass-shade: none;
+  --glass-side: var(--glass-tint);
+
+  /* The bar is one band of the same colour from edge to edge, with no line and no pieces. */
+  --bar-fill: none;
+  --bar-edge: none;
+  --bar-band: var(--glass-tint);
+  --bar-room: 0px 8px;
+}

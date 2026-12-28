@@ -1,0 +1,25 @@
+#!/bin/sh
+# The whole session. It runs from where it is installed, /opt/colibrium,
+# which belongs to root: no program the person runs can change the desktop.
+set -eu
+here=$(cd -P -- "$(dirname -- "$0")" && pwd)
+export XDG_SESSION_TYPE=wayland CLBR_HOME="$here"
+# A program that is not the desktop's own asks the system whether to be dark
+# or light. The desktop is dark, so it says so. Without this the answer is
+# "no preference", and a browser opens light.
+if command -v gsettings >/dev/null 2>&1; then
+    gsettings set org.gnome.desktop.interface color-scheme prefer-dark || true
+fi
+# GTK 3 does not read that setting. It draws the file window every program
+# gets from the system, and it takes dark from this file. Naming a theme
+# Adwaita-dark instead makes it light, unless a package brings that theme.
+gtk="${XDG_CONFIG_HOME:-$HOME/.config}/gtk-3.0/settings.ini"
+if [ ! -e "$gtk" ]; then
+    mkdir -p "${gtk%/*}"
+    printf '[Settings]\ngtk-application-prefer-dark-theme=1\n' >"$gtk" || true
+fi
+trap 'systemctl --user stop "clbr-wallpaper*.service" 2>/dev/null || true' EXIT
+# What the compositor says is kept with the desktop's other state.
+state=${XDG_STATE_HOME:-$HOME/.local/state}/colibrium
+mkdir -p "$state"
+start-hyprland -- -c "$here/hyprland.lua" >"$state/hyprland.log" 2>&1

@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>System</title>
+<link rel="stylesheet" href="app.css">
+<body>
+  <nav aria-label="Sections">
+    <h1>System</h1>
+    <button type="button" data-show="tile" aria-pressed="true">This tile</button>
+    <button type="button" data-show="access" aria-pressed="false">Access</button>
+    <button type="button" data-show="about" aria-pressed="false">About</button>
+  </nav>
+
+  <main>
+    <section id="tile">
+      <h2 id="size" aria-live="polite"><span id="wide">0</span><i>×</i><span id="high">0</span></h2>
+      <p id="shape"></p>
+      <figure>
+        <div id="screen" role="img" aria-label="This tile drawn to scale on the screen">
+          <div id="footprint"></div>
+        </div>
+        <figcaption>Size is to scale. Apps cannot see where on the screen they sit.</figcaption>
+      </figure>
+      <p id="layout"></p>
+    </section>
+
+    <section id="access" hidden>
+      <h2>What this app can reach</h2>
+      <p>Each line is tried for real when you open this page.</p>
+      <ul id="checks" class="rows"></ul>
+      <button type="button" id="again">Test again</button>
+
+      <h2 id="others">What apps have asked for</h2>
+      <p>An app asks the desktop before it reaches anything on this computer.
+        You can turn an answer off here, or have the desktop ask again.</p>
+      <ul id="apps" class="rows"></ul>
+    </section>
+
+    <section id="about" hidden>
+      <img id="logo" src="logo.png" width="112" height="112" alt="">
+      <h2>About this desktop</h2>
+      <dl id="facts"></dl>
+    </section>
+  </main>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

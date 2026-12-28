@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Locked</title>
+<link rel="stylesheet" href="/desktop.css">
+<link rel="stylesheet" href="/lock.css">
+<script type="module" src="/lock.js"></script>
+</head>
+<body>
+<img id="behind" src="/picture" alt="">
+<div id="top">
+  <span class="icon" id="mark"></span>
+  <time id="hour"></time>
+  <p id="day"></p>
+</div>
+<form id="door" autocomplete="off">
+  <button type="button" id="who"></button>
+  <div class="field" id="field">
+    <span class="icon key"></span>
+    <input id="password" type="password" placeholder="Password" aria-label="Password"
+      autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="1024" autofocus>
+    <button id="go" aria-label="Unlock"><span class="icon"></span></button>
+  </div>
+  <p id="said" role="status"></p>
+</form>
+<div id="corner">
+  <span id="layout" hidden><span class="icon keyboard"></span><b></b></span>
+  <span id="wifi" class="icon" role="img" hidden></span>
+  <button type="button" id="power" aria-label="Restart or switch off" aria-expanded="false"><span class="icon power"></span></button>
+  <menu id="ways" hidden>
+    <li><button type="button" data-does="restart"><span class="icon restart"></span>Restart</button></li>
+    <li><button type="button" data-does="off"><span class="icon power"></span>Shut down</button></li>
+    <li id="lost">Anything not saved is lost.</li>
+  </menu>
+</div>
+</body>
+</html>

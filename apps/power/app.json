@@ -1,0 +1,15 @@
+{
+  "name": "Power",
+  "icon": "power",
+  "kind": "settings",
+  "about": "Lock, sleep, restart, shut down, and when the computer does so by itself",
+  "words": ["lock", "sleep", "suspend", "idle", "awake", "screen off", "log out", "logout", "sign out", "restart", "reboot", "shut down", "shutdown", "turn off", "switch off"],
+  "access": ["power", "awake"],
+  "bar": {
+    "section": "right",
+    "icon": "icon.svg",
+    "text": "",
+    "opens": "popup.html",
+    "size": [280, 360]
+  }
+}

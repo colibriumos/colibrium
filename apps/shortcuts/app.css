@@ -1,0 +1,38 @@
+/* Shortcuts lays out what the kit draws: a shortcut's keys in one box, and
+   the form that adds a shortcut. */
+shortcuts-panel { display: block; }
+/* The search field and the plus are one row, as wide as the list under it. */
+clbr-page, #tools { max-width: 52rem; margin-inline: auto; }
+#tools[hidden] { display: none; }
+#find { flex: 1; min-width: 0; }
+#add { flex: none; width: 2.4rem; padding: 0; font-size: 1.15rem; line-height: 1; }
+
+/* The keys of a shortcut, in one box. A press on it reads other keys. */
+.combo {
+  min-width: 2.2rem; padding: .2rem .7rem; font-size: .86rem; white-space: nowrap; color: var(--ink);
+  background: var(--fill); border: 1px solid var(--line); border-radius: var(--round);
+}
+.combo:hover:not(:disabled) { background: var(--fill-bright); }
+.combo:disabled { color: var(--quiet); background: none; }
+.combo.changed { border-color: color-mix(in oklab, var(--accent) 55%, transparent); }
+.combo.reading { color: var(--accent); border-color: var(--accent); background: color-mix(in oklab, var(--accent) 12%, transparent); }
+/* Beside the box: put the keys back, or remove the shortcut. */
+.small { display: grid; place-items: center; width: 1.7rem; height: 1.7rem; padding: 0; min-width: 0; }
+.said { min-height: 1.3rem; margin: .5rem 0 0; font-size: .9rem; color: var(--quiet); }
+.said.free { color: var(--good); }
+.said.taken { color: var(--danger); }
+/* Why keys were not taken, under the row they were pressed for. */
+.said.under { margin: -.15rem 0 .6rem; text-align: right; }
+
+/* The form that adds one, in place of the list. */
+.new { margin: 0 0 1.5rem; padding: 1rem 1rem 1.1rem; background: var(--raised); border-radius: var(--round-large); }
+.new h2 { margin: 0 0 1rem; font-size: 1.05rem; }
+.new label, .new .label { display: block; margin: 0 0 .35rem; color: var(--quiet); font-size: .86rem; }
+.new select, .new input[type="search"] { width: 100%; }
+.new .step { margin-bottom: 1.1rem; }
+.new clbr-list { margin: .5rem 0 0; max-height: 15rem; overflow: auto; }
+.new clbr-list::part(group) { background: var(--fill); }
+.press { width: 100%; min-height: 3rem; font-size: 1rem; color: var(--quiet); border-style: dashed; }
+.press.named { color: var(--ink); border-style: solid; }
+.new .answers { display: flex; justify-content: flex-end; gap: .6rem; margin-top: 1.1rem; }
+.trouble { margin: 0 0 1rem; color: var(--danger); font-size: .9rem; }

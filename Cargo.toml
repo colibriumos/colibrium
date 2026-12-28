@@ -1,0 +1,127 @@
+[package]
+name = "colibrium"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+default-run = "colibrium"
+publish = false
+
+[dependencies]
+libc = "0.2"
+futures-channel = { version = "0.3", optional = true }
+quick-xml = { version = "0.37", optional = true }
+
+[profile.release]
+strip = true
+
+[features]
+web = ["dep:futures-channel", "dep:gtk", "dep:gtk4-layer-shell", "dep:gtk4-session-lock", "dep:png", "dep:quick-xml", "dep:serde_json", "dep:wayland-client", "dep:wayland-protocols", "dep:webkit6"]
+
+[dependencies.gtk]
+package = "gtk4"
+features = ["v4_16"]
+version = "0.11"
+optional = true
+
+[dependencies.gtk4-layer-shell]
+version = "0.9"
+optional = true
+
+# The lock screen is a surface only the compositor's lock protocol gives.
+[dependencies.gtk4-session-lock]
+version = "0.5"
+optional = true
+
+# Packs a picture of the screen. The toolkit's own packer took 2.6 seconds
+# for a whole 4K screen on the mini PC.
+[dependencies.png]
+version = "0.18"
+optional = true
+
+[dependencies.serde_json]
+version = "1"
+optional = true
+
+[dependencies.webkit6]
+version = "0.6"
+optional = true
+
+# The wrapper asks the compositor for a display socket of its own.
+[dependencies.wayland-client]
+version = "0.31"
+optional = true
+
+[dependencies.wayland-protocols]
+version = "0.32"
+features = ["client", "staging"]
+optional = true
+
+[[bin]]
+name = "wallpaper"
+path = "src/bin/wallpaper.rs"
+required-features = ["web"]
+
+[[bin]]
+name = "app"
+path = "src/bin/app.rs"
+required-features = ["web"]
+
+[[bin]]
+name = "agent"
+path = "src/bin/agent.rs"
+required-features = ["web"]
+
+[[bin]]
+name = "net"
+path = "src/bin/net.rs"
+required-features = ["web"]
+
+[[bin]]
+name = "wrap"
+path = "src/bin/wrap.rs"
+required-features = ["web"]
+
+[[bin]]
+name = "lock"
+path = "src/bin/lock.rs"
+required-features = ["web"]
+
+[[bin]]
+name = "clips"
+path = "src/bin/clips.rs"
+required-features = ["web"]
+
+[[bin]]
+name = "keep"
+path = "src/bin/keep.rs"
+required-features = ["web"]
+
+[[bin]]
+name = "shot"
+path = "src/bin/shot.rs"
+required-features = ["web"]
+
+[[example]]
+name = "scale"
+path = "benchmark/scale.rs"
+required-features = ["web"]
+
+[[example]]
+name = "wifi"
+path = "tools/wifi.rs"
+required-features = ["web"]
+
+[[example]]
+name = "bluetooth"
+path = "tools/bluetooth.rs"
+required-features = ["web"]
+
+[[example]]
+name = "keys"
+path = "tools/keys.rs"
+required-features = ["web"]
+
+[[example]]
+name = "clip"
+path = "tools/clip.rs"
+required-features = ["web"]

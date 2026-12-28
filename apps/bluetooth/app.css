@@ -1,0 +1,17 @@
+/* Bluetooth only lays out what the kit draws: a picture for each kind of
+   device, and the code of a pairing. */
+clbr-page { max-width: 40rem; margin-inline: auto; }
+bluetooth-panel { display: block; }
+
+.kind { width: 1.05rem; height: 1.05rem; flex: none; fill: none; stroke: var(--ink); stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
+clbr-row[disabled] .kind { stroke: var(--quiet); }
+
+.trouble { margin: -.75rem 1rem 1.25rem; color: var(--danger); font-size: .9rem; }
+.search { display: flex; justify-content: flex-end; margin: -.9rem 0 1.25rem; }
+
+/* The code of a pairing, shown in place of the lists. */
+.code { margin: 0 0 1.5rem; padding: 1rem 1rem 1.1rem; background: var(--raised); border-radius: var(--round-large); }
+.code h2 { margin: 0 0 .2rem; font-size: 1.05rem; }
+.code p { margin: 0; color: var(--quiet); font-size: .9rem; }
+.code output { display: block; margin: .9rem 0; font-size: 2rem; font-weight: 500; letter-spacing: .12em; font-variant-numeric: tabular-nums; text-align: center; }
+.code .answers { display: flex; justify-content: flex-end; gap: .6rem; margin-top: 1.1rem; }

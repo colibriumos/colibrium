@@ -1,0 +1,44 @@
+/* Neon on solid dark sheets: square corners, mono type and lines that glow. No glass. */
+:root {
+  --ground: #07060f;
+  --ink: #dff6ff;
+  --quiet: rgb(150 215 235 / .7);
+  --accent: #ff2bd6;
+  --on-accent: #12041a;
+  --glint: #24e8f7;
+
+  /* Lines are the second light. What is chosen takes the accent. */
+  --line: color-mix(in oklab, var(--glint) 28%, transparent);
+  --raised: color-mix(in oklab, var(--glint) 5%, transparent);
+  --fill: color-mix(in oklab, var(--glint) 10%, transparent);
+  --fill-bright: color-mix(in oklab, var(--glint) 20%, transparent);
+  --pick: color-mix(in oklab, var(--accent) 20%, transparent);
+
+  --text: "Geist Mono", "JetBrainsMono Nerd Font", "JetBrains Mono", monospace;
+  --strong: 600;
+  --tracking: .02em;
+
+  --round: 0px;
+  --round-large: 0px;
+  --round-panel: 0px;
+  --round-knob: 0px;
+
+  --edge: 1px;
+  --edge-ink: color-mix(in oklab, var(--glint) 45%, transparent);
+  --glow: 0 0 .9rem color-mix(in oklab, var(--accent) 70%, transparent);
+  --knob: #dff6ff;
+  --knob-on: #12041a;
+
+  /* No glass. A window is a solid dark sheet with the accent's light
+     coming down from its top, and nothing behind it is blurred. */
+  --glass-blur: 0px;
+  --glass-tint: rgb(7 6 16 / .96);
+  --glass-edge: color-mix(in oklab, var(--glint) 50%, transparent);
+  --glass: linear-gradient(180deg, color-mix(in oklab, var(--accent) 18%, transparent), transparent 11rem), var(--glass-tint);
+  --glass-shade: 0 0 1.6rem color-mix(in oklab, var(--glint) 20%, transparent);
+  --glass-side: var(--glass-tint);
+
+  /* The bar: square solid pieces with no line round them, and the accent under each. */
+  --bar-fill: var(--glass-tint);
+  --bar-edge: inset 0 -2px 0 var(--accent);
+}

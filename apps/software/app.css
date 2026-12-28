@@ -1,0 +1,71 @@
+/* The bar holds the search field, which takes the room there is. */
+body > header { padding-left: 1.5rem; }
+#query { flex: 1; max-width: 34rem; }
+#count { color: var(--quiet); font-size: .9rem; white-space: nowrap; }
+
+/* The list, with a pane beside it for the one that is chosen. */
+software-view { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1.75rem; align-items: start; }
+.list { min-width: 0; transition: opacity var(--quick); }
+.list[aria-busy="true"] { opacity: .6; }
+.list h3 { margin: 0 0 .6rem 1rem; }
+.scope { color: var(--quiet); font-size: .85rem; margin: 0 1.1rem; }
+.says { color: var(--quiet); padding: 2.5rem 1.1rem; }
+.says h2 { color: var(--ink); font-size: 1.3rem; }
+
+/* A row is one button from edge to edge. */
+.rows { padding: .35rem; }
+.rows > li { padding: 0; min-height: 0; }
+.rows > li + li { border-top: 0; }
+.row {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 1rem;
+  width: 100%; padding: .55rem .7rem; text-align: left;
+  background: none; border-radius: var(--round);
+}
+.row:hover { background: color-mix(in oklab, var(--ink) 5%, transparent); }
+.row[aria-pressed="true"] { background: var(--pick); }
+.row:active { scale: 1; }
+.row.more { display: block; color: var(--quiet); font-size: .9rem; padding-left: 4.5rem; }
+.what { display: grid; min-width: 0; }
+.what > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.what span, .who { color: var(--quiet); font-size: .8rem; }
+.who { max-width: 14rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mark { color: var(--good); font-size: .8rem; white-space: nowrap; }
+.mark.newer { color: var(--warn); }
+.mark.community { color: var(--quiet); }
+
+/* The pane stays in view while the list scrolls under the bar. */
+.pane {
+  position: sticky; top: 0; width: 25rem; max-height: calc(100vh - 3rem - 2.6rem); overflow: auto;
+  padding: 1.3rem; border-radius: var(--round-large); background: var(--raised);
+}
+.pane > button { float: right; margin: -.5rem -.5rem 0 0; }
+.pane software-icon { --size: 5.5rem; margin-bottom: 1rem; }
+.pane h2 { font-size: 1.3rem; margin: 0; }
+.pane .by { color: var(--quiet); margin: .15rem 0 0; }
+.pane .about { margin: .9rem 0 .5rem; }
+.pane p.mark:empty { display: none; }
+.pane dl { margin: 1.25rem 0; }
+.pane dl > div { display: grid; grid-template-columns: 7rem minmax(0, 1fr); gap: 1rem; padding: .45rem 0; }
+.pane dl > div + div { border-top: 1px solid color-mix(in oklab, var(--line) 55%, transparent); }
+.pane dt { color: var(--quiet); font-size: .86rem; }
+.pane dd { margin: 0; overflow-wrap: anywhere; }
+.pane p.text { color: var(--quiet); font-size: .9rem; }
+.pane .caution {
+  margin: .9rem 0 0; padding: .7rem .85rem; border-radius: var(--round); font-size: .9rem;
+  background: color-mix(in oklab, var(--warn, #fac01f) 12%, transparent);
+  border: 1px solid color-mix(in oklab, var(--warn, #fac01f) 35%, transparent);
+}
+.pane .act { margin: 1rem 0 0; }
+.pane .act button { min-width: 8rem; }
+.pane .act .note { color: var(--quiet); font-size: .9rem; margin: .6rem 0 0; }
+.pane .act .pace { margin: .9rem 0 0; }
+.pane .act .pace .now { color: var(--ink); font-variant-numeric: tabular-nums; }
+.pane .act .note.failed { color: var(--danger); }
+.pane .act .note.done { color: var(--ink); }
+
+/* In a narrow tile the pane takes the list's place. */
+@media (max-width: 1100px) {
+  software-view { grid-template-columns: minmax(0, 1fr); }
+  software-view.open .list { display: none; }
+  .pane { width: auto; position: static; max-height: none; }
+}

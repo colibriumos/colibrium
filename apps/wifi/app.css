@@ -1,0 +1,21 @@
+/* Wi-Fi only lays out what the kit draws: the strength of a network, the
+   lock on one that needs a password, and the form that asks for it. */
+clbr-page { max-width: 40rem; margin-inline: auto; }
+wifi-panel { display: block; }
+
+.bars { width: 1rem; height: 1rem; flex: none; }
+.bars rect { fill: color-mix(in oklab, var(--ink) 22%, transparent); }
+.bars rect.lit { fill: var(--ink); }
+.lock { width: .95rem; height: .95rem; fill: none; stroke: var(--quiet); stroke-width: 1.3; stroke-linecap: round; }
+
+.trouble { margin: -.75rem 1rem 1.25rem; color: var(--danger); font-size: .9rem; }
+
+/* The password, asked for in place of the list. */
+.key { display: block; margin: 0 0 1.5rem; padding: 1rem 1rem 1.1rem; background: var(--raised); border-radius: var(--round-large); }
+.key h2 { margin: 0 0 .2rem; font-size: 1.05rem; }
+.key p { margin: 0 0 .9rem; color: var(--quiet); font-size: .9rem; }
+.key p[role="alert"] { color: var(--danger); }
+.key label { display: block; }
+.key input[name="password"] { width: 100%; margin-top: .3rem; }
+.key .show { display: flex; align-items: center; gap: .55rem; margin-top: .7rem; color: var(--quiet); font-size: .9rem; }
+.key .answers { display: flex; justify-content: flex-end; gap: .6rem; margin-top: 1.1rem; }

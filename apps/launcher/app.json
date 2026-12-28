@@ -1,0 +1,9 @@
+{
+  "name": "Launcher",
+  "role": "launcher",
+  "surface": "panel",
+  "under": "bar",
+  "size": [780, 960],
+  "glass": true,
+  "access": ["apps.list", "apps.open", "programs.running", "programs.quit"]
+}

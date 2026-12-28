@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Sound</title>
+<link rel="stylesheet" href="/desktop.css">
+<link rel="stylesheet" href="popup.css">
+<main>
+  <p id="where"></p>
+  <p id="row">
+    <input id="volume" type="range" min="0" max="100" step="1" aria-label="Volume" disabled>
+    <output id="figure" for="volume">–</output>
+  </p>
+  <label id="quiet"><input id="muted" type="checkbox" role="switch" disabled> Mute</label>
+  <p id="trouble" hidden></p>
+</main>
+<script type="module" src="popup.js"></script>

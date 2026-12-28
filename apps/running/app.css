@@ -1,0 +1,6 @@
+/* Running only lays out what the kit draws, and each program's own picture. */
+clbr-page { max-width: 40rem; margin-inline: auto; }
+running-panel { display: block; }
+
+.picture { width: 1.5rem; height: 1.5rem; flex: none; object-fit: contain; }
+.trouble { margin: -.75rem 1rem 1.25rem; color: var(--danger); font-size: .9rem; }

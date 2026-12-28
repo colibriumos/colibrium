@@ -1,0 +1,8 @@
+{
+  "name": "Shortcuts",
+  "icon": "keyboard",
+  "kind": "settings",
+  "about": "Every keyboard shortcut, and your own",
+  "words": ["keys", "keyboard", "key bindings", "hotkeys", "shortcut"],
+  "access": ["keys", "keys.change", "apps.list"]
+}
