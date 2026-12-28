@@ -1,12 +1,21 @@
 # Makes the Arch Linux package from every commit that is published, in a
 # clean Arch Linux that has nothing but what the package names. The same
 # steps as `make package` on a computer, with what a build needs brought in.
+#
+# Run by hand with "release" ticked, it also signs that package and puts it
+# in the package repository: the files of the release named `repo`, which
+# pacman reads. A version is released once and never changed.
 name: package
 
 on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      release:
+        description: Sign this package and put it in the package repository
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -41,3 +50,45 @@ jobs:
           name: colibrium-package
           path: packaging/colibrium-*.pkg.tar.zst
           if-no-files-found: error
+
+  release:
+    if: github.event_name == 'workflow_dispatch' && inputs.release && github.ref == 'refs/heads/main'
+    needs: package
+    runs-on: ubuntu-latest
+    container: archlinux/archlinux:base-devel
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Bring the system up to date
+        run: pacman -Syu --noconfirm --needed git github-cli
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: colibrium-package
+          path: repo
+
+      - name: Refuse a version that was released before
+        run: |
+          package=$(basename repo/colibrium-[0-9]*.pkg.tar.zst)
+          if gh release view repo --json assets --jq '.assets[].name' 2>/dev/null | grep -qxF "$package"; then
+            echo "$package is in the package repository already. Give the package a new version." >&2
+            exit 1
+          fi
+
+      # The key is given to this one step and to nothing else in the run.
+      - name: Sign the package and the list of what is there
+        env:
+          PACKAGE_SIGNING_KEY: ${{ secrets.PACKAGE_SIGNING_KEY }}
+        run: tools/repo repo
+
+      - name: Put them in the package repository
+        run: |
+          gh release view repo >/dev/null 2>&1 || gh release create repo --latest=false \
+            --title "Package repository" \
+            --notes "The files pacman reads. See the README for how to add this repository to a computer."
+          gh release upload repo repo/* --clobber

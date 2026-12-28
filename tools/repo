@@ -1,0 +1,57 @@
+#!/bin/sh
+# Makes a folder that holds one Colibrium package into a package repository
+# that pacman reads: the package signed, and a list of what is there,
+# signed too. The Action that publishes runs this, and so does a test.
+#
+#   PACKAGE_SIGNING_KEY=<the private half> tools/repo <folder>
+#
+# The private half of the key is given in that variable and nowhere else.
+# It goes into a keyring made for this run, which is removed when the run
+# ends. The key must be the one whose public half is in
+# packaging/colibrium.asc, which is what a computer is told to trust.
+#
+# In the folder afterwards, as a release on GitHub holds them, which
+# cannot hold links:
+#   colibrium-<version>-x86_64.pkg.tar.zst and its .sig
+#   colibrium.db and colibrium.files, each with its .sig
+set -eu
+root=$(cd -P -- "$(dirname -- "$0")/.." && pwd)
+folder=${1:?expected the folder the package is in}
+fail() {
+    echo "repo: $1" >&2
+    exit 1
+}
+[ -n "${PACKAGE_SIGNING_KEY:-}" ] || fail "there is no key to sign with"
+
+mine=$(mktemp -d)
+check=$(mktemp -d)
+trap 'rm -rf -- "$mine" "$check"' EXIT
+chmod 700 "$mine" "$check"
+export GNUPGHOME="$mine"
+printf '%s\n' "$PACKAGE_SIGNING_KEY" | gpg --batch --quiet --import
+unset PACKAGE_SIGNING_KEY
+first() { awk -F: '$1 == "fpr" { print $10; exit }'; }
+key=$(gpg --batch --list-secret-keys --with-colons | first)
+known=$(gpg --batch --show-keys --with-colons "$root/packaging/colibrium.asc" | first)
+[ -n "$key" ] && [ "$key" = "$known" ] || fail "the key to sign with is not the one packaging/colibrium.asc names"
+
+cd "$folder"
+set -- colibrium-[0-9]*.pkg.tar.zst
+[ $# -eq 1 ] && [ -f "$1" ] || fail "expected one package in $folder"
+package=$1
+rm -f -- "$package.sig" colibrium.db colibrium.db.* colibrium.files colibrium.files.*
+gpg --batch --local-user "$key" --detach-sign --no-armor --output "$package.sig" "$package"
+repo-add --quiet --sign --key "$key" colibrium.db.tar.gz "$package"
+for kind in db files; do
+    rm -f -- "colibrium.$kind" "colibrium.$kind.sig" "colibrium.$kind.tar.gz.old" "colibrium.$kind.tar.gz.old.sig"
+    mv -- "colibrium.$kind.tar.gz" "colibrium.$kind"
+    mv -- "colibrium.$kind.tar.gz.sig" "colibrium.$kind.sig"
+done
+
+# Checked the way a computer will: with the public half and nothing else.
+export GNUPGHOME="$check"
+gpg --batch --quiet --import "$root/packaging/colibrium.asc"
+for file in "$package" colibrium.db colibrium.files; do
+    gpg --batch --quiet --verify "$file.sig" "$file" 2>/dev/null || fail "$file is not signed by the key"
+done
+echo "repo: $package and the list are signed by $key"

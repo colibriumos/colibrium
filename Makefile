@@ -105,6 +105,7 @@ web-check:
 	sh -n scripts/places
 	sh -n scripts/move-choices
 	sh -n tools/stage
+	sh -n tools/repo
 	bash -n packaging/PKGBUILD
 	grep -qx "version = \"$$(sed -n 's/^pkgver=//p' packaging/PKGBUILD)\"" Cargo.toml
 	cargo fmt --check
