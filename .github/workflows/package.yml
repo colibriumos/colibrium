@@ -1,0 +1,43 @@
+# Makes the Arch Linux package from every commit that is published, in a
+# clean Arch Linux that has nothing but what the package names. The same
+# steps as `make package` on a computer, with what a build needs brought in.
+name: package
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    container: archlinux/archlinux:base-devel
+    steps:
+      - name: Bring the system up to date
+        run: pacman -Syu --noconfirm --needed git sudo
+
+      - uses: actions/checkout@v4
+
+      # makepkg does not run as root.
+      - name: Make someone to build as
+        run: |
+          useradd -m build
+          echo 'build ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/build
+          chown -R build:build .
+
+      - name: Make the package, bringing in what it names
+        run: su build -c 'cd packaging && makepkg --syncdeps --noconfirm --force'
+
+      - name: Install it
+        run: |
+          pacman -U --noconfirm packaging/colibrium-[0-9]*.pkg.tar.zst
+          pacman -Qkk colibrium
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: colibrium-package
+          path: packaging/colibrium-*.pkg.tar.zst
+          if-no-files-found: error
