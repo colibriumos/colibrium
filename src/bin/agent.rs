@@ -3,7 +3,7 @@
 //! apps once they give it. It shows no page and runs no app's code. Unlike
 //! an app's host it keeps the network and may start a program that gains
 //! privileges, because pacman needs both.
-use colibrium::{jobs, polkit, secret};
+use colibrium::{apps::Apps, jobs, polkit, secret};
 use gtk::{glib, prelude::*};
 use std::{cell::RefCell, path::Path};
 
@@ -12,6 +12,7 @@ fn main() -> glib::ExitCode {
     let apps = std::env::args().nth(1);
     let apps = apps
         .and_then(|dir| Path::new(&dir).canonicalize().ok())
+        .map(|ours| Apps::beside(&ours))
         .expect(usage);
     let application = gtk::Application::builder()
         .application_id("dev.colibrium.agent")

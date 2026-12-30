@@ -29,9 +29,9 @@
     --raised: color-mix(in oklab, var(--ink) 4.5%, transparent);
     --line: color-mix(in oklab, var(--ink) 8%, transparent);
     --ink: #ececf0;
-    --quiet: rgb(235 235 245 / .56);
+    --quiet: rgb(235 235 245 / .76);
     --accent: var(--flame);
-    --on-accent: #fff;
+    --on-accent: #14101a;
     /* The lighter light beside the accent: the bright middle of a line of light. */
     --glint: var(--cream);
     --good: #62d38a;
@@ -48,6 +48,14 @@
     /* The weight of text that is read, and the room between its letters. */
     --weight: 400;
     --tracking: normal;
+    --heading-case: none;
+    --heading-ink: var(--ink);
+    --tab-fill: none;
+    --tab-round: 0px;
+    --tab-edge: inset 0 -2px var(--accent);
+    --art-tint: #0b1723;
+    --art-blend: normal;
+    --art-label: #ffbc98;
 
     /* Corners are small: a control, a card, and a tile or panel. */
     --round: 6px;
@@ -60,8 +68,12 @@
 
     /* Motion: `quick` answers a touch, `calm` moves something into place,
        and `settle` arrives a little past the mark and comes back. */
-    --quick: .12s;
-    --calm: .32s;
+    --duration-fast: .12s;
+    --duration-normal: .32s;
+    --ease-enter: cubic-bezier(.2, .8, .2, 1);
+    --ease-exit: cubic-bezier(.4, 0, 1, 1);
+    --quick: var(--duration-fast);
+    --calm: var(--duration-normal);
     --settle: linear(0, .075, .242, .436, .616, .766, .878, .955, 1.003, 1.028, 1.037,
       1.038, 1.032, 1.025, 1.018, 1.012, 1.007, 1.003, 1.001, .999, .999, .999, 1);
 
@@ -96,6 +108,44 @@
     --bar-apart: 1.5rem;
     /* A shadow under the words, for a bar with nothing behind them. */
     --bar-shade: none;
+    --bar-current: var(--accent);
+    --bar-current-ink: var(--on-accent);
+    --bar-control: 1.85rem;
+    --bar-hover: color-mix(in oklab, var(--accent) 14%, var(--fill));
+    --bar-icon: 1.14rem;
+    /* The strip keeps its reserved height and centred launcher. Its width,
+       end caps, workspace tabs and clock can take separate treatments. */
+    --bar-width: 100%;
+    --bar-inset: 0px;
+    --bar-band-round: 0px;
+    --bar-cut: 0px;
+    --bar-ink: var(--ink);
+    --bar-muted: var(--quiet);
+    --bar-symbol: var(--glint);
+    --bar-tab-edge: var(--glow);
+    --bar-home: var(--bar-fill);
+    --bar-time: var(--bar-fill);
+    --bar-time-ink: var(--bar-ink);
+    --bar-time-muted: var(--bar-muted);
+    --bar-time-icon: var(--bar-symbol);
+    --bar-time-order: 0;
+    --bar-mark-y: 29px;
+
+    /* Shell surfaces share the theme's materials. Control sizes stay
+       independent of the compositor's reserved strip and shadow margins. */
+    --panel-fill: var(--glass);
+    --panel-inset: var(--space-4);
+    --panel-row: 2.65rem;
+    --panel-mark: 2.6rem;
+    --panel-wash: color-mix(in oklab, var(--accent) 13%, transparent);
+    --panel-selected: color-mix(in oklab, var(--accent) 13%, var(--selected));
+    --panel-enter: var(--duration-normal);
+    --panel-exit: .1s;
+    --panel-spring: var(--settle);
+    --panel-track: .38rem;
+    --panel-handle: 1rem;
+    --panel-summary: linear-gradient(110deg, var(--panel-wash), transparent 92%), var(--surface-raised);
+    --panel-scale: .91 .85;
 
     /* A control's resting fill, and the same a step brighter. */
     --fill: color-mix(in oklab, var(--ink) 8%, transparent);
@@ -109,7 +159,28 @@
     --glow: 0 0 0 transparent;
     /* The handle of a switch or a slider, and the handle of a switch that is on. */
     --knob: #fff;
-    --knob-on: #fff;
+    --knob-on: var(--on-accent);
+
+    /* Roles for app layouts. Older theme values feed these by default. */
+    --text-caption: .86rem;
+    --text-body: .95rem;
+    --text-title: 1.15rem;
+    --text-display: 1.6rem;
+    --space-1: .25rem;
+    --space-2: .5rem;
+    --space-3: .75rem;
+    --space-4: 1rem;
+    --space-5: 1.5rem;
+    --space-6: 2rem;
+    --space-7: 2.5rem;
+    --space-8: 3rem;
+    --surface: var(--ground);
+    --surface-raised: var(--raised);
+    --surface-overlay: color-mix(in oklab, var(--ground) 46%, transparent);
+    --hover: var(--fill);
+    --selected: var(--pick);
+    --focus-ring: var(--accent);
+    --disabled: .45;
 
     color-scheme: dark;
   }
@@ -123,7 +194,7 @@
     margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none;
     display: grid; grid-template: "side bar" auto "side main" minmax(0, 1fr) / auto minmax(0, 1fr);
     background: var(--side); color: var(--ink);
-    font: .95rem/1.45 var(--text); font-weight: var(--weight); letter-spacing: var(--tracking); -webkit-font-smoothing: antialiased;
+    font: var(--text-body)/1.45 var(--text); font-weight: var(--weight); letter-spacing: var(--tracking); -webkit-font-smoothing: antialiased;
     cursor: default; -webkit-user-select: none; user-select: none;
   }
   /* What a person may want to copy stays selectable. Add class="text" for more. */
@@ -139,7 +210,7 @@
     width: 100%; text-align: left; background: none; color: var(--quiet); padding: .32rem .7rem;
   }
   body > nav button:hover { background: var(--fill); color: var(--ink); }
-  body > nav button:is([aria-current="page"], [aria-pressed="true"]) { background: var(--pick); color: var(--ink); }
+  body > nav button:is([aria-current="page"], [aria-pressed="true"]) { background: var(--selected); color: var(--ink); }
   body > header {
     grid-area: bar; min-height: 3rem; padding: 0 .75rem 0 1.5rem;
     display: flex; align-items: center; justify-content: space-between; gap: 1rem;
@@ -158,7 +229,8 @@
   /* Hiding outranks any display an app sets. */
   [hidden] { display: none !important; }
 
-  h1, h2, h3 { margin: 0 0 .5rem; font-weight: var(--strong); line-height: 1.2; }
+  h1, h2, h3 { text-transform: var(--heading-case); margin: 0 0 .5rem; font-weight: var(--strong); line-height: 1.2; }
+  h1, h2 { color: var(--heading-ink); }
   h1 { font-size: 1.5rem; letter-spacing: -.01em; }
   h2 { font-size: 1.05rem; }
   h3 { font-size: .78rem; color: var(--quiet); }
@@ -169,7 +241,7 @@
   code, kbd, samp, pre { font-family: var(--figures); font-size: .92em; }
   hr { border: 0; border-top: 1px solid var(--line); margin: 2rem 0; }
 
-  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  :focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 
   /* Buttons. Add class="primary" for the one that matters, "danger" for one
      that destroys something and "plain" for one that sits in a row or bar.
@@ -189,7 +261,23 @@
   button.danger:hover { background: color-mix(in oklab, var(--danger) 20%, transparent); }
   button.plain { background: none; color: var(--quiet); box-shadow: none; }
   button.plain:hover { background: var(--fill); color: var(--ink); }
-  button:disabled { opacity: .45; pointer-events: none; }
+  button:disabled { opacity: var(--disabled); pointer-events: none; }
+
+  /* A compact count in the corner. Its host supplies the accessible label.
+     Absolute positioning keeps tab and bar hit areas stable when it changes. */
+  button[data-badge] { position: relative; }
+  button[data-badge]::before {
+    content: attr(data-badge); position: absolute; z-index: 1; pointer-events: none;
+    inset-block-start: -.12rem; inset-inline-end: .07rem;
+    display: grid; place-content: center; min-width: .94rem; height: .94rem; padding-inline: .19rem;
+    border-radius: 2rem; background: var(--accent); color: var(--on-accent);
+    box-shadow: 0 0 0 1.5px var(--ground);
+    font: 660 .62rem/1 var(--text); font-variant-numeric: tabular-nums; letter-spacing: -.025em;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    button[data-badge]::before { animation: badge-arrive var(--calm) var(--settle); }
+    @keyframes badge-arrive { from { transform: scale(.48); opacity: 0; } }
+  }
 
   /* A row of buttons where one is chosen: mark it with aria-pressed="true". */
   .choice { display: inline-flex; gap: .15rem; padding: .15rem; border-radius: calc(var(--round) + .15rem); background: var(--fill); }
@@ -253,7 +341,7 @@
   }
   /* The keyboard's ring goes on the part that moves. */
   input[type="range"]:focus-visible { outline: none; }
-  input[type="range"]:focus-visible::-webkit-slider-thumb { outline: 2px solid var(--accent); outline-offset: 2px; }
+  input[type="range"]:focus-visible::-webkit-slider-thumb { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
   input[type="range"]:active::-webkit-slider-thumb { scale: 1.15; }
 
   progress { appearance: none; width: 100%; height: .2rem; border: 0; border-radius: 1rem; overflow: hidden; background: var(--fill-bright); }
@@ -272,7 +360,7 @@
   }
 
   /* Surfaces. A card is solid. Glass lets what is behind it through. */
-  .card { background: var(--raised); border-radius: var(--round-large); padding: 1.3rem; box-shadow: inset 0 0 0 var(--edge) var(--edge-ink); }
+  .card { background: var(--surface-raised); border-radius: var(--round-large); padding: 1.3rem; box-shadow: inset 0 0 0 var(--edge) var(--edge-ink); }
   .glass, dialog, [popover] {
     background: var(--glass);
     -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(1.5);
@@ -283,7 +371,7 @@
   .glass { border-radius: var(--round-large); }
 
   /* Settings or results, one to a row: what it is on the left, its control on the right. */
-  .rows { list-style: none; margin: 0 0 1.5rem; padding: 0 1rem; background: var(--raised); border-radius: var(--round-large); box-shadow: inset 0 0 0 var(--edge) var(--edge-ink); }
+  .rows { list-style: none; margin: 0 0 1.5rem; padding: 0 1rem; background: var(--surface-raised); border-radius: var(--round-large); box-shadow: inset 0 0 0 var(--edge) var(--edge-ink); }
   .rows > li { display: flex; align-items: center; justify-content: space-between; gap: 1.5rem; min-height: 3rem; padding: .45rem 0; }
   .rows > li + li { border-top: 1px solid var(--line); }
   /* A label in a row gives its words and its control to the row to place. */
@@ -333,9 +421,197 @@
   @starting-style { [popover].note:popover-open { translate: -50% 1rem; } }
 
   /* Facts: a name and its value to a line. <dl><dt>Version</dt><dd>1.2</dd></dl> */
-  dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: .7rem 2.5rem; margin: 0 0 1.5rem; }
+  dl:has(> dt) { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: .7rem 2.5rem; margin: 0 0 1.5rem; }
   dt { color: var(--quiet); }
   dd { margin: 0; overflow-wrap: anywhere; }
+
+  /* The selected picture or theme sits directly above these buttons. */
+  .clbr-pager {
+    position: absolute; top: calc(var(--top) + var(--high) + var(--space-5));
+    left: 50%; translate: -50% 0; display: grid; align-items: center;
+    grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--space-3);
+    width: min(90%, 25rem); opacity: 0; transition: opacity var(--panel-exit);
+  }
+  [data-open="true"]:not([data-away]) .clbr-pager { opacity: 1; transition-duration: var(--panel-enter); }
+  .clbr-pager button {
+    display: grid; place-items: center; padding: 0; width: var(--panel-mark); height: var(--panel-mark);
+    background: none; border: 0; box-shadow: none; font-size: var(--text-title);
+  }
+  .clbr-pager button:hover { color: var(--glint); }
+  .clbr-pager button:focus-visible { outline: none; color: var(--focus-ring); }
+  .clbr-pager button:focus-visible clbr-icon { scale: 1.3; }
+  .clbr-pager button:first-child { --icon: url(/icons/chevron-left.svg); }
+  .clbr-pager button:last-child { --icon: url(/icons/chevron-right.svg); }
+  .clbr-pager p {
+    margin: 0; text-align: center; font-size: var(--text-display); font-weight: var(--strong);
+    text-overflow: ellipsis; overflow: hidden; white-space: nowrap; text-shadow: 0 1px .5rem var(--ground);
+  }
+
+  /* Search and clipboard share a surface and a tinted selection. */
+  .clbr-finder {
+    padding: var(--space-2) var(--space-3); background: var(--panel-fill);
+    border: 1px solid var(--glass-edge); border-radius: var(--round-panel); box-shadow: var(--glass-shade);
+  }
+  .clbr-finder [role="option"][aria-selected="true"] {
+    background: var(--panel-selected);
+  }
+  .clbr-finder:focus-within label > clbr-icon { color: var(--glint); }
+
+  /* The bar and its miniature in Theme use the same pieces. */
+  .clbr-bar {
+    width: min(100%, var(--bar-width)); margin: var(--bar-inset) auto 0; padding: var(--bar-room);
+    height: calc(48px - var(--bar-inset)); border-radius: var(--bar-band-round);
+    display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    gap: var(--bar-apart); background: var(--bar-band); box-shadow: var(--bar-band-edge);
+    color: var(--bar-ink); text-shadow: var(--bar-shade); font-size: var(--text-caption);
+    font-variant-numeric: tabular-nums;
+  }
+  .clbr-bar .piece {
+    display: flex; align-items: center; justify-self: start; min-width: 0; max-width: 100%;
+    padding-inline: max(var(--space-1), var(--bar-cut));
+    background: var(--bar-fill); border-radius: var(--bar-round); box-shadow: var(--bar-edge);
+    clip-path: polygon(var(--bar-cut) 0, 100% 0, 100% calc(100% - var(--bar-cut)),
+      calc(100% - var(--bar-cut)) 100%, 0 100%, 0 var(--bar-cut));
+  }
+  .clbr-bar .piece.home { grid-column: 2; padding: 0; background: var(--bar-home); }
+  .clbr-bar .piece.calendar {
+    flex: none; padding-inline: var(--space-3); order: var(--bar-time-order);
+    color: var(--bar-time-ink); background: var(--bar-time);
+  }
+  .clbr-bar .workspace {
+    display: grid; place-items: center; min-width: var(--bar-control); height: var(--bar-control);
+    color: var(--bar-muted); font-weight: var(--strong); border-radius: var(--round);
+  }
+  .clbr-bar .workspace[aria-current="true"] {
+    color: var(--bar-current-ink); background: var(--bar-current); box-shadow: var(--bar-tab-edge);
+  }
+
+  /* A popup under a bar item. The host handles anchoring, limits and
+     motion. These rules also work on the same controls in a full tile. */
+  body > main.clbr-popup {
+    width: var(--panel-width, 22rem); overflow: hidden auto;
+    overscroll-behavior: contain; scrollbar-gutter: auto;
+  }
+  .clbr-popup clbr-list { margin: 0 0 var(--space-3); }
+  .clbr-popup clbr-list:last-child { margin-bottom: 0; }
+  .clbr-popup clbr-list::part(group) { background: none; padding: 0; box-shadow: none; }
+  .clbr-popup clbr-list::part(label) {
+    margin: var(--space-4) var(--space-2) var(--space-2);
+    color: var(--quiet); font-size: var(--text-caption);
+  }
+  .clbr-popup clbr-row::part(row) { min-height: var(--panel-row); padding-inline: var(--space-2); gap: var(--space-3); }
+  .clbr-popup clbr-row::part(state) { font-size: var(--text-caption); }
+  .clbr-popup clbr-empty { padding: var(--space-3) var(--space-2); }
+  .clbr-popup clbr-empty::part(label) { font-size: var(--text-body); }
+  .clbr-popup clbr-empty::part(detail) { font-size: var(--text-caption); }
+  .clbr-popup .trouble { margin: var(--space-3) var(--space-2); }
+  .clbr-popup button.plain { padding-inline: var(--space-2); font-size: var(--text-caption); }
+  .clbr-popup clbr-row[selected]::part(row) { background: var(--panel-selected); }
+  .clbr-popup clbr-row[selected] [slot="start"] { color: var(--glint); }
+  .clbr-popup input[type="range"] { --thick: var(--panel-track); --handle: var(--panel-handle); }
+
+  /* A device, a little context, and its main control. In settings the
+     same layout can take a clbr-row, keeping its native switch label. */
+  .clbr-summary {
+    display: flex; align-items: center; gap: var(--space-3); min-width: 0;
+    margin: 0 0 var(--space-4); padding: var(--space-4);
+    border-radius: var(--round-large);
+    background: var(--panel-summary);
+  }
+  .clbr-summary > div { min-width: 0; flex: 1; }
+  .clbr-summary :is(h1, h2), .clbr-summary clbr-row::part(label) {
+    color: var(--heading-ink); text-transform: var(--heading-case);
+    font-size: var(--text-title); font-weight: var(--strong); line-height: 1.25; margin: 0;
+  }
+  .clbr-summary p, .clbr-summary clbr-row::part(detail) {
+    margin: var(--space-1) 0 0; font-size: var(--text-caption); color: var(--quiet);
+    white-space: normal; overflow-wrap: anywhere; line-height: 1.3;
+  }
+  .clbr-summary clbr-row::part(row) { padding: 0; min-height: 0; }
+  .clbr-summary clbr-list, .clbr-summary clbr-list:last-child { flex: 1; min-width: 0; margin: 0; }
+  .clbr-summary clbr-list::part(group) { padding: 0; box-shadow: none; background: none; }
+  .clbr-symbol {
+    display: grid; place-items: center; flex: none; font-size: var(--text-title);
+    width: var(--panel-mark); height: var(--panel-mark); border-radius: var(--round-large);
+    color: var(--on-accent); background: var(--accent); box-shadow: var(--glow);
+    transition: color var(--quick), background var(--quick), scale var(--calm) var(--settle);
+  }
+  .clbr-summary:has(input[role="switch"]:not(:checked)) .clbr-symbol {
+    color: var(--quiet); background: var(--fill); box-shadow: none; scale: .93;
+  }
+  .clbr-summary:has(input[role="switch"]:active) .clbr-symbol { scale: .87; }
+  .clbr-popup.clbr-menu { --panel-width: 15rem; --panel-inset: var(--space-2); }
+  .clbr-menu clbr-row::part(row) { padding-inline: var(--space-3); }
+  .clbr-menu clbr-list::part(label) {
+    font-size: var(--text-body); color: var(--ink); margin: var(--space-2) var(--space-3);
+    overflow-wrap: anywhere;
+  }
+  .clbr-menu [slot="start"] { color: var(--quiet); transition: color var(--quick), scale var(--calm) var(--settle); }
+  .clbr-menu clbr-row:is(:hover, :focus-visible) [slot="start"] { color: var(--glint); scale: 1.12; }
+  .clbr-menu clbr-row[data-asked]::part(row) { background: color-mix(in oklab, var(--warn) 13%, transparent); }
+  .clbr-menu clbr-row[data-asked]::part(detail) { white-space: normal; }
+  .clbr-menu clbr-row[data-asked] [slot="start"] { color: var(--warn); }
+  .clbr-menu clbr-row[data-asked]::part(label) { color: var(--warn); font-weight: var(--strong); }
+  .clbr-menu .trouble { font-size: var(--text-caption); color: var(--danger); }
+
+  /* Light DOM keeps native focus, form behaviour and accessible names.
+     <clbr-toolbar><clbr-tabs>…</clbr-tabs><clbr-search>…</clbr-search></clbr-toolbar> */
+  clbr-toolbar {
+    width: 100%; display: flex; align-items: center; gap: var(--space-4) var(--space-6);
+    flex-wrap: wrap; padding: var(--space-3) var(--space-5); border-bottom: 1px solid var(--line);
+  }
+  clbr-toolbar h1 { font-size: var(--text-title); display: flex; align-items: center; gap: var(--space-2); margin: 0; }
+  clbr-toolbar h1 clbr-icon { color: var(--accent); }
+  /* Bare icons float over a document without adding a row to the tile. */
+  body > .clbr-actions {
+    position: absolute; z-index: 2; top: var(--space-1); inset-inline-end: var(--space-3);
+    display: flex; align-items: center; padding: 0; gap: 0; min-height: 0;
+    background: none; box-shadow: none;
+  }
+  .clbr-actions button, .clbr-actions button.plain {
+    display: grid; place-items: center; padding: 0; width: 2rem; height: 2rem;
+    color: var(--quiet); background: none; box-shadow: none; border: 0;
+  }
+  .clbr-actions button[aria-pressed="true"] { color: var(--accent); }
+  .clbr-actions button:is(:hover, :focus-visible) { color: var(--ink); background: none; }
+  .clbr-actions button:is(:hover, :focus-visible) clbr-icon { scale: 1.12; }
+  .clbr-actions button clbr-icon { transition: scale var(--quick) var(--ease-enter); }
+
+  clbr-search {
+    display: flex; align-items: center; gap: var(--space-2); flex: 1 1 15rem;
+    padding: 0 var(--space-3); color: var(--quiet); background: var(--surface-overlay);
+    border-radius: var(--round-large); box-shadow: inset 0 0 0 1px var(--line);
+  }
+  clbr-search:focus-within { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
+  clbr-toolbar clbr-search { margin-inline-start: auto; max-width: 27rem; }
+  clbr-search input[type="search"] {
+    flex: 1; min-width: 0; padding: .55rem 0; background: none; border: none; outline: none;
+  }
+  clbr-search input::placeholder { color: var(--quiet); opacity: 1; }
+  clbr-tabs {
+    display: inline-flex; gap: var(--space-1); padding: var(--space-1);
+    max-width: 100%; overflow: auto; background: var(--surface-overlay); border-radius: var(--round-large);
+  }
+  clbr-tabs button {
+    flex: auto; white-space: nowrap; background: none; box-shadow: none;
+    color: var(--quiet); font-size: var(--text-body); padding: .4rem var(--space-4);
+  }
+  clbr-tabs button:focus-visible { outline-offset: -2px; }
+  clbr-tabs button:hover { color: var(--ink); background: var(--hover); }
+  clbr-tabs button[aria-pressed="true"] { background: var(--selected); color: var(--ink); }
+  clbr-toolbar clbr-tabs { border-radius: var(--tab-round); background: none; padding: 0; gap: var(--space-4); }
+  clbr-toolbar clbr-tabs button { padding: .5rem var(--space-1); }
+  clbr-toolbar clbr-tabs button[aria-pressed="true"] {
+    background: var(--tab-fill); border-radius: var(--tab-round); box-shadow: var(--tab-edge);
+  }
+  /* Group each term and description in a div inside a native dl. */
+  clbr-details { display: block; }
+  clbr-details dl { display: block; margin: var(--space-3) 0; }
+  clbr-details dl > div {
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: var(--space-2);
+    padding: var(--space-3) 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere;
+  }
+  clbr-details dd { text-align: end; }
 
   /* The elements of /kit.js. An app's frame fills the window, and of its
      pages only the current one shows, from before the elements are ready. */

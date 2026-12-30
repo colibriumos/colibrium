@@ -26,6 +26,9 @@ function place() {
   });
   const now = pictures[at];
   name.textContent = now?.name ?? "";
+  name.parentElement.hidden = !now;
+  get("previous").disabled = at === 0;
+  get("next").disabled = at >= pictures.length - 1;
   note.textContent = !now ? "" : now.chosen ? "Behind your desktop now" : "Press Enter to put it behind your desktop";
   note.classList.remove("wrong");
   // The colours wait until the row has stopped turning, so a quick turn asks for none.
@@ -143,7 +146,10 @@ async function fresh() {
   row.focus();
 }
 
+get("previous").addEventListener("click", () => turn(at - 1));
+get("next").addEventListener("click", () => turn(at + 1));
 document.addEventListener("keydown", event => {
+  if (event.target.closest(".clbr-pager")) return;
   // Among the colours the arrows go from one to the next, and Enter presses the one they are on.
   if (tint.contains(event.target)) {
     const all = [...tint.querySelectorAll("button")];

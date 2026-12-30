@@ -241,16 +241,45 @@ fn about(css: &str) -> String {
 
 /// Reads one theme. Values it may not give are left out.
 pub fn theme(known: &[Value], id: &str, css: &str, own: bool) -> Theme {
-    let given = values(css);
+    // The native cards and compositor must be able to read the same
+    // values as WebKit. Richer expressions still work for web-only tokens.
+    let mut given: Vec<Value> = values(css)
+        .into_iter()
+        .filter(|(name, value)| safe(known, name, value))
+        .collect();
+    let mut all = known.to_vec();
+    all.extend(given.iter().cloned());
+    for name in [
+        "--ground",
+        "--ink",
+        "--accent",
+        "--on-accent",
+        "--warn",
+        "--round",
+        "--round-large",
+        "--round-panel",
+        "--round-knob",
+        "--glass-blur",
+    ] {
+        let valid = |value: &str| match name {
+            "--ground" | "--ink" | "--accent" | "--on-accent" | "--warn" => colour(value).is_some(),
+            _ => size(value).is_some(),
+        };
+        if !resolved(&all, name).as_deref().is_some_and(valid) {
+            given.retain(|(key, _)| key != name);
+            // Even the default may reference a palette entry the theme changed.
+            if let Some(default) = resolved(known, name) {
+                given.push((name.to_owned(), default));
+            }
+        }
+    }
+
     Theme {
         id: id.to_owned(),
         name: name(id),
         about: about(css),
         own,
-        values: given
-            .into_iter()
-            .filter(|(name, value)| safe(known, name, value))
-            .collect(),
+        values: given,
     }
 }
 
@@ -349,7 +378,9 @@ fn bright([red, green, blue]: [u8; 3]) -> f64 {
 
 /// What is written on a colour so it can be read: near black or white.
 pub fn over(colour: [u8; 3]) -> &'static str {
-    match bright(colour) > 0.4 {
+    let background = bright(colour) + 0.05;
+    let dark = bright([0x14, 0x10, 0x1a]) + 0.05;
+    match background / dark > 1.05 / background {
         true => "#14101a",
         false => "#ffffff",
     }
@@ -365,6 +396,7 @@ pub fn picked([red, green, blue]: [u8; 3]) -> Vec<Value> {
             "--glint",
             format!("color-mix(in oklab, {colour} 38%, white)"),
         ),
+        pair("--knob-on", "var(--on-accent)".to_owned()),
         pair("--on-accent", over([red, green, blue]).to_owned()),
         pair("--accent", colour),
     ]
@@ -388,7 +420,9 @@ pub fn sheet(theme: &[Value], accent: Option<[u8; 3]>) -> String {
 /// The value a name ends up with, with every `var()` in it filled in.
 /// None when the name is not given, or leads round in a circle.
 pub fn resolved(values: &[Value], name: &str) -> Option<String> {
-    fn fill(values: &[Value], name: &str, deep: u8) -> Option<String> {
+    fn fill(values: &[Value], name: &str, deep: u8, remaining: &mut usize) -> Option<String> {
+        // A depth limit alone still lets a repeated reference fan out.
+        *remaining = remaining.checked_sub(1)?;
         let given = values.iter().rev().find(|(each, _)| each == name)?;
         let mut value = given.1.clone();
         while let Some(start) = value.find("var(") {
@@ -400,13 +434,13 @@ pub fn resolved(values: &[Value], name: &str) -> Option<String> {
             };
             let filled = match deep {
                 0 => None,
-                _ => fill(values, other, deep - 1),
+                _ => fill(values, other, deep - 1, remaining),
             };
             value.replace_range(start..=end, &filled.or(spare)?);
         }
         Some(value)
     }
-    fill(values, name, 8)
+    fill(values, name, 8, &mut 64)
 }
 
 /// Reads a plain colour: hex, `rgb()` either way it is written, or
@@ -691,7 +725,18 @@ mod tests {
         let known = values(BASE);
         let found = themes(&ours, None);
         let ids: Vec<_> = found.iter().map(|theme| theme.id.as_str()).collect();
-        assert_eq!(ids, ["sheer", "cyberpunk", "flat", "monochrome"]);
+        assert_eq!(
+            ids,
+            [
+                "sheer",
+                "charcoal",
+                "cyberpunk",
+                "flat",
+                "monochrome",
+                "monokai",
+                "tokyo-night"
+            ]
+        );
         for theme in &found {
             let css = fs::read_to_string(ours.join(format!("{}.css", theme.id))).unwrap();
             // Nothing a theme of the desktop's own gives is left out.
@@ -710,6 +755,20 @@ mod tests {
             assert_eq!(drawn.glass, theme.id == "sheer", "{}", theme.id);
         }
         assert!(found[0].values.is_empty());
+    }
+
+    #[test]
+    fn shipped_themes_keep_text_legible_on_solid_surfaces() {
+        let ours = Path::new(env!("CARGO_MANIFEST_DIR")).join(OURS);
+        for theme in themes(&ours, None) {
+            let look = drawn(&theme.values, None);
+            let light = |Colour(r, g, b, _)| bright([r, g, b]) + 0.05;
+            for (ink, paper) in [(look.ink, look.ground), (look.on_accent, look.accent)] {
+                let (a, b) = (light(ink), light(paper));
+                let contrast = a.max(b) / a.min(b);
+                assert!(contrast >= 4.5, "{} {ink:?} on {paper:?}", theme.id);
+            }
+        }
     }
 
     #[test]
@@ -753,11 +812,31 @@ mod tests {
         ));
         // The picked colour comes after the theme's own, so it is the one that counts.
         assert!(sheet.ends_with("    --on-accent: #14101a;\n    --accent: #75ec9c;\n  }\n}\n"));
+        let dark = picked([0x20, 0x30, 0x90]);
+        assert_eq!(resolved(&dark, "--knob-on").as_deref(), Some("#ffffff"));
         assert_eq!(over([0x20, 0x30, 0x90]), "#ffffff");
         assert_eq!(
             super::sheet(&[], None),
             "@layer desktop {\n  :root {\n  }\n}\n"
         );
+    }
+
+    #[test]
+    fn native_tokens_and_web_tokens_agree() {
+        let known = values(BASE);
+        let css = ":root { --flame: hsl(210 100% 50%); --round-panel: calc(2px + 2px);
+            --round: .5rem; --ink: #fff; --accent: var(--flame); --raised: hsl(210 100% 50%); }";
+        let values = theme(&known, "custom", css, true).values;
+        let native = drawn(&values, None);
+        assert_eq!(native.panel, 12.0);
+        assert_eq!(native.round, 9.0);
+        assert_eq!(native.accent, drawn(&[], None).accent);
+        let page = sheet(&values, None);
+        assert!(page.contains("--round-panel: 12px"));
+        assert!(page.contains("--accent: #f4553a"));
+        assert!(page.contains("--raised: hsl("));
+        assert_eq!(over([91, 157, 255]), "#14101a");
+        assert_eq!(over([244, 85, 58]), "#14101a");
     }
 
     #[test]

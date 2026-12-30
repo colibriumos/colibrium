@@ -4,7 +4,9 @@
 //! keeps it here for the host of the bar to read.
 use crate::{
     access::{self, State, Store},
-    app, notes,
+    app,
+    apps::Apps,
+    notes,
 };
 use gtk::glib;
 use serde_json::{Value, json};
@@ -17,7 +19,7 @@ use std::{
 /// How long an item's text may be, in characters.
 const TEXT: usize = 16;
 /// How large an icon file may be.
-const ICON: u64 = 32 * 1024;
+pub(crate) const ICON: u64 = 32 * 1024;
 
 /// Where the texts apps have set are kept while this user is signed in.
 pub fn dir() -> Option<PathBuf> {
@@ -100,26 +102,34 @@ pub fn own(root: &Path, icon: Option<&access::Icon>) -> Option<(PathBuf, &'stati
 
 /// An app's icon as an address a page can show without reaching the app's
 /// files.
-fn icon(root: &Path, name: &str) -> Option<String> {
+pub(crate) fn icon(root: &Path, name: &str) -> Option<String> {
+    // A named desktop symbol follows the bar's foreground colour. App
+    // images and program icons keep their own colours.
+    if crate::icons::known(name) {
+        return Some(format!("/icons/{name}.svg"));
+    }
     let (path, kind) = file(root, name)?;
     let data = fs::read(&path).ok()?;
     Some(format!("data:{kind};base64,{}", glib::base64_encode(&data)))
 }
 
-/// Every installed app with an item the person has allowed, by its folder
-/// name, and the desktop's own that the person has not turned off.
-pub fn allowed(store: &Store, apps: &Path) -> Vec<(String, access::Manifest)> {
-    // One that comes with the desktop shows until the person turns it off.
-    let shown = |(app, manifest): &(String, access::Manifest)| {
-        let own = access::STANDING.contains(&app.as_str());
-        manifest.item.is_some()
-            && match store.state(app, access::ITEM) {
-                State::Allowed => true,
-                State::Ask => own,
-                State::Denied => false,
-            }
-    };
-    access::installed(apps).into_iter().filter(shown).collect()
+/// The bar and the popup host must agree, including on the first press.
+/// Only items shipped with the desktop may appear by default. An explicit
+/// refusal always wins, and an installed app always needs a grant.
+pub fn permitted(store: &Store, apps: &Apps, name: &str) -> bool {
+    match store.state(name, access::ITEM) {
+        State::Allowed => true,
+        State::Ask => access::STANDING.contains(&name) && apps.ours(name),
+        State::Denied => false,
+    }
+}
+
+/// Every item the person can see, by folder name.
+pub fn allowed(store: &Store, apps: &Apps) -> Vec<(String, access::Manifest)> {
+    access::installed(apps)
+        .into_iter()
+        .filter(|(app, manifest)| manifest.item.is_some() && permitted(store, apps, app))
+        .collect()
 }
 
 /// A program running in the background, as an item names it: the start,
@@ -131,12 +141,13 @@ pub type Background = (String, Option<String>, String);
 /// `background`, with the program's name and the address of its picture,
 /// if the person lets that app see which programs are running. `opens`
 /// says whether a click does anything, and `menu` whether the item has one.
-pub fn list(store: &Store, apps: &Path, dir: &Path, background: &[Background]) -> Value {
+pub fn list(store: &Store, apps: &Apps, dir: &Path, background: &[Background]) -> Value {
     let drawn = |(app, manifest): (String, access::Manifest)| {
         let item = manifest.item?;
-        let root = apps.join(&app).canonicalize().ok()?;
+        let root = apps.root(&app)?.canonicalize().ok()?;
         let own = item.icon.as_ref().and_then(|file| icon(&root, file));
-        let (opens, menu) = (item.opens.is_some(), item.menu.is_some());
+        let opens = item.opens.is_some() || manifest.surface == access::Surface::Drawer;
+        let menu = item.menu.is_some();
         if !item.each {
             return Some(vec![json!({
                 "app": app,
@@ -181,6 +192,8 @@ pub fn list(store: &Store, apps: &Path, dir: &Path, background: &[Background]) -
 /// What a press on an item does.
 #[derive(Debug, PartialEq)]
 pub enum Press {
+    /// Toggles the reserved column, independently of any open popup.
+    Drawer,
     /// Shows a page of the app in a card under the item: which page,
     /// "opens" or "menu", and the start of the program the item stands
     /// for, or nothing for an app's one item.
@@ -194,7 +207,7 @@ pub enum Press {
 /// that key now, or if the item has nothing for that press.
 pub fn press(
     store: &Store,
-    apps: &Path,
+    apps: &Apps,
     background: &[Background],
     key: &str,
     menu: bool,
@@ -218,6 +231,7 @@ pub fn press(
             item.menu?;
             Press::Card("menu", start.unwrap_or_default().to_owned())
         }
+        (false, None) if manifest.surface == access::Surface::Drawer => Press::Drawer,
         (false, None) => {
             item.opens?;
             Press::Card("opens", String::new())
@@ -328,7 +342,7 @@ mod tests {
 
     #[test]
     fn the_bar_draws_only_items_the_person_allowed() {
-        let apps = Path::new(env!("CARGO_MANIFEST_DIR")).join("apps");
+        let apps = crate::apps::tests::tree();
         let (answers, texts) = (dir("answers"), dir("texts"));
         let store = bare(&answers);
         assert_eq!(list(&store, &apps, &texts, &[]), json!([]));
@@ -350,7 +364,7 @@ mod tests {
 
     #[test]
     fn an_item_that_comes_with_the_desktop_shows_until_it_is_turned_off() {
-        let apps = Path::new(env!("CARGO_MANIFEST_DIR")).join("apps");
+        let apps = crate::apps::tests::tree();
         let answers = dir("standing-answers");
         let store = Store::new(answers.clone());
         let shown = |store: &Store| -> Vec<String> {
@@ -371,8 +385,87 @@ mod tests {
     }
 
     #[test]
+    fn each_shipped_popup_has_a_page_and_a_symbol_in_the_bar() {
+        let apps = crate::apps::tests::tree();
+        let answers = dir("popup-pages");
+        let store = Store::new(answers.clone());
+        let items = list(&store, &apps, &answers, &[]);
+        for name in ["wifi", "display", "power", "bluetooth", "sound", "calendar"] {
+            let item = items
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|item| item["app"] == name)
+                .unwrap();
+            assert!(
+                item["icon"].as_str().unwrap().starts_with("/icons/"),
+                "{name}"
+            );
+            let root = apps.root(name).unwrap();
+            let page = access::manifest(&root).item.unwrap().opens.unwrap();
+            assert!(root.join(page).is_file());
+            assert!(matches!(
+                press(&store, &apps, &[], name, false),
+                Some((_, Press::Card("opens", _)))
+            ));
+        }
+    }
+
+    #[test]
+    fn drawer_toggles_from_the_bar_without_opening_a_popup() {
+        let apps = crate::apps::tests::tree();
+        let store = Store::new(dir("drawer-item"));
+        let items = list(&store, &apps, store.dir(), &[]);
+        assert!(items.as_array().unwrap().iter().any(|item| {
+            item["key"] == "drawer" && item["section"] == "right" && item["opens"] == true
+        }));
+        assert_eq!(
+            press(&store, &apps, &[], "drawer", false),
+            Some(("drawer".into(), Press::Drawer))
+        );
+        assert_eq!(press(&store, &apps, &[], "drawer", true), None);
+    }
+
+    #[test]
+    fn opening_calendar_does_not_grant_control_of_its_bar_item() {
+        let apps = crate::apps::tests::tree();
+        let store = Store::new(dir("calendar-item"));
+        let manifest = access::manifest(&apps.root("calendar").unwrap());
+        assert_eq!(manifest.access, [access::ITEM]);
+        assert!(permitted(&store, &apps, "calendar"));
+        assert!(matches!(
+            access::verdict(&store, "calendar", &manifest, access::ITEM),
+            access::Verdict::Ask(_)
+        ));
+    }
+
+    #[test]
+    fn a_first_press_on_a_shipped_item_and_revocation() {
+        let apps = crate::apps::tests::tree();
+        let answers = dir("popup-first-press");
+        let store = Store::new(answers.clone());
+        let installed = Apps::new(
+            answers.join("empty"),
+            apps.root("power").unwrap().parent().map(Path::to_owned),
+        );
+        assert!(!permitted(&store, &apps, "weather"));
+        for name in ["power", "calendar", "drawer"] {
+            assert!(!permitted(&store, &installed, name));
+            let opens = || press(&store, &apps, &[], name, false).is_some();
+            assert!(permitted(&store, &apps, name) && opens());
+            store.set(name, access::ITEM, State::Denied).unwrap();
+            assert!(!permitted(&store, &apps, name) && !opens());
+            store.set(name, access::ITEM, State::Allowed).unwrap();
+            assert!(permitted(&store, &apps, name) && opens());
+            store.set(name, access::ITEM, State::Denied).unwrap();
+            assert!(!permitted(&store, &apps, name) && !opens());
+        }
+        fs::remove_dir_all(answers).unwrap();
+    }
+
+    #[test]
     fn an_item_for_each_program_is_drawn_for_each_one_in_the_background() {
-        let apps = Path::new(env!("CARGO_MANIFEST_DIR")).join("apps");
+        let apps = crate::apps::tests::tree();
         let (answers, texts) = (dir("each-answers"), dir("each-texts"));
         let store = bare(&answers);
         let steam = "clbr-program-steam-1798429293938.service".to_owned();
@@ -434,7 +527,7 @@ mod tests {
 
     #[test]
     fn a_press_opens_what_the_item_stands_for_and_the_other_button_its_menu() {
-        let apps = Path::new(env!("CARGO_MANIFEST_DIR")).join("apps");
+        let apps = crate::apps::tests::tree();
         let answers = dir("press-answers");
         let store = Store::new(answers.clone());
         let steam = "clbr-program-steam-1798429293938.service";
@@ -504,8 +597,14 @@ mod tests {
     #[test]
     fn takes_an_icon_only_from_inside_the_app() {
         let apps = Path::new(env!("CARGO_MANIFEST_DIR")).join("apps");
-        let root = apps.join("weather").canonicalize().unwrap();
+        let root = apps.join("sound").canonicalize().unwrap();
         assert!(icon(&root, "icon.svg").is_some());
+        assert_eq!(
+            icon(&root, "volume-2").as_deref(),
+            Some("/icons/volume-2.svg")
+        );
+        assert_eq!(icon(&root, "invalid-symbol-name"), None);
+        assert!(root.join("../gallery/logo.png").is_file());
         assert_eq!(icon(&root, "../gallery/logo.png"), None);
         assert_eq!(icon(&root, "app.js"), None);
         assert_eq!(icon(&root, "/etc/hostname"), None);

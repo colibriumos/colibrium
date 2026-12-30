@@ -4,6 +4,12 @@
 /* A second theme, to show what a theme is: the same variables, set again. */
 :root[data-theme="light"] {
   --ground: #f1f0ee;
+  --glass: var(--ground);
+  --side: var(--ground);
+  --content: var(--ground);
+  --fill: rgb(0 0 0 / .06);
+  --fill-bright: rgb(0 0 0 / .1);
+  --pick: rgb(0 0 0 / .12);
   --raised: #ffffff;
   --line: #d5d4d1;
   --ink: #161316;
@@ -40,3 +46,8 @@ pre { margin: 1rem 0 0; padding: 1rem 1.25rem; border-radius: var(--round-large)
   #more { anchor-name: --more; }
   #menu { position-anchor: --more; inset: auto; top: anchor(bottom); right: anchor(right); margin: .4rem 0 0; min-width: 11rem; }
 }
+
+#sample { max-width: none; }
+#sample clbr-split { margin-top: var(--space-4); }
+#sample aside { padding-inline: var(--space-4); }
+#sample [data-close] { display: block; margin-left: auto; }

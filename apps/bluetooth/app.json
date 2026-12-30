@@ -7,7 +7,7 @@
   "access": ["bluetooth", "bluetooth.change"],
   "bar": {
     "section": "right",
-    "icon": "icon.svg",
+    "icon": "bluetooth",
     "text": "",
     "opens": "popup.html",
     "size": [400, 720]

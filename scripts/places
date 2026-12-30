@@ -8,6 +8,7 @@
 #                  Anywhere else both are one folder.
 #   clbr_choices   ~/.config/colibrium        what the person chose
 #   clbr_state     ~/.local/state/colibrium   what this computer remembers
+#   clbr_installed ~/.local/share/colibrium   what the person installed
 #
 # The session may say where each of the person's folders is. Only a whole
 # path counts: anything else is taken as not said.
@@ -23,3 +24,4 @@ clbr_theirs() {
 }
 clbr_choices=$(clbr_theirs "${XDG_CONFIG_HOME:-}" .config)/colibrium
 clbr_state=$(clbr_theirs "${XDG_STATE_HOME:-}" .local/state)/colibrium
+clbr_installed=$(clbr_theirs "${XDG_DATA_HOME:-}" .local/share)/colibrium

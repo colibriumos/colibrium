@@ -41,6 +41,10 @@ const PLAIN: [&str; 7] = [
 /// Where the system keeps programs' files. Only root writes there.
 const SYSTEM: [&str; 2] = ["/usr/share/applications", "/usr/local/share/applications"];
 
+/// The folder, among the person's settings and among what they installed,
+/// that says who answers a program asking the system for something.
+const PORTALS: &str = "xdg-desktop-portal";
+
 /// The system bus, where a program looks for it.
 const SYSTEM_BUS: &str = "/run/dbus/system_bus_socket";
 
@@ -55,6 +59,15 @@ const TALKS: [&str; 5] = [
     "ca.desrt.dconf",
     "org.gtk.vfs.*",
 ];
+
+/// The one call a wrapped program may make to the desktop itself: asking
+/// for a file to be opened in one of the desktop's own apps
+/// ([`crate::files`]). The name is seen, and nothing but this call on it
+/// is let through.
+const DOOR: (&str, &str) = (
+    "dev.colibrium.Open",
+    "dev.colibrium.Open.File@/dev/colibrium/Open",
+);
 
 /// Names a program holds on the session bus that its file's name does not
 /// say. Each is its maker's own corner of the bus, which nothing else
@@ -164,6 +177,8 @@ pub struct Places {
     pub guarded: Vec<PathBuf>,
     /// What it may write though it lies in one of those.
     pub open: Vec<PathBuf>,
+    /// What it sees as empty folders.
+    pub hidden: Vec<PathBuf>,
     /// The display's name inside, such as `wayland-1`.
     pub display: String,
 }
@@ -177,6 +192,7 @@ impl Places {
             kept: place::lasting(run, "programs").join(id),
             guarded: guard.closed,
             open: guard.open,
+            hidden: guard.hidden,
             display: display.to_owned(),
         }
     }
@@ -188,6 +204,8 @@ impl Places {
 pub struct Guard {
     pub closed: Vec<PathBuf>,
     pub open: Vec<PathBuf>,
+    /// What it may not even read.
+    pub hidden: Vec<PathBuf>,
 }
 
 /// What a wrapped program may read and not write: the desktop's own files
@@ -198,14 +216,25 @@ pub struct Guard {
 /// at every login. A program that could write the person's choices could
 /// give itself a shortcut or take the screen's lock away.
 ///
+/// Three more folders say what the session starts when it is asked for a
+/// name: the services of the session bus, and who answers when a program
+/// asks the system for a file to open. The session starts those outside
+/// any wrapper, so a program that could write there would run whatever it
+/// likes the next time anyone picks a file.
+///
 /// One folder among the choices stays open: the person's own themes. A
 /// theme is values and nothing else, read with care, and the person writes
 /// one in any editor they like, which is a wrapped program too.
+///
+/// Two folders it sees as empty: where each website shown as an app keeps
+/// its sign-in, and what that site's pages left in the cache. A program
+/// that read them could be the person on that site.
 ///
 /// `said` gives what the session says of a name. `None` when it does not
 /// say where the person's folders are.
 pub fn guard(desktop: &Path, said: impl Fn(&str) -> Option<OsString>) -> Option<Guard> {
     let settings = place::theirs(Kind::Choices, &said)?;
+    let data = place::theirs(Kind::Data, &said)?;
     let choices = place::folder(Kind::Choices, &said)?;
     let mut closed = vec![desktop.to_owned()];
     let shared = place::shared_of(desktop);
@@ -218,9 +247,17 @@ pub fn guard(desktop: &Path, said: impl Fn(&str) -> Option<OsString>) -> Option<
         place::folder(Kind::Data, &said)?,
         settings.join("systemd"),
         settings.join("environment.d"),
+        settings.join(PORTALS),
+        data.join(PORTALS),
+        data.join("dbus-1"),
     ]);
+    let sites = crate::site::FOLDER;
     Some(Guard {
         open: vec![choices.join(look::THEIRS)],
+        hidden: vec![
+            place::folder(Kind::State, &said)?.join(sites),
+            place::folder(Kind::Cache, &said)?.join(sites),
+        ],
         closed,
     })
 }
@@ -241,6 +278,8 @@ pub fn proxy(places: &Places, id: &str, session: &str, ready: i32) -> Vec<OsStri
     // program ends over it.
     all.push("--log".into());
     all.extend(TALKS.iter().map(|name| format!("--talk={name}").into()));
+    all.push(format!("--see={}", DOOR.0).into());
+    all.push(format!("--call={}={}", DOOR.0, DOOR.1).into());
     all.extend(OPEN.iter().map(|name| format!("--own={name}").into()));
     if let Some(name) = name(id) {
         all.push(format!("--own={name}").into());
@@ -263,6 +302,7 @@ pub fn sandbox(places: &Places, lasts: i32, command: &[OsString]) -> Vec<OsStrin
         kept,
         guarded,
         open,
+        hidden,
         display,
     } = places;
     let mut all: Vec<OsString> = Vec::new();
@@ -278,6 +318,10 @@ pub fn sandbox(places: &Places, lasts: i32, command: &[OsString]) -> Vec<OsStrin
     // After what holds them, so these are the folders as they are.
     for place in open {
         add(&[&"--bind", place, place]);
+    }
+    // An empty folder of the program's own lies over each of these.
+    for place in hidden {
+        add(&[&"--tmpfs", place]);
     }
     // The session's folder holds the compositor's own socket, the service
     // manager's, and other apps' helpers. The program gets one of its own.
@@ -462,6 +506,10 @@ mod tests {
             "/home/ada/.local/share/colibrium",
             "/home/ada/.config/systemd",
             "/home/ada/.config/environment.d",
+            // What the session starts for a name, outside any wrapper.
+            "/home/ada/.config/xdg-desktop-portal",
+            "/home/ada/.local/share/xdg-desktop-portal",
+            "/home/ada/.local/share/dbus-1",
         ] {
             let at = all.iter().position(|word| word == place).expect(place);
             assert_eq!(all[at - 1], "--ro-bind", "{place}");
@@ -484,6 +532,22 @@ mod tests {
             word.as_str() == "--bind" && all[at + 1].starts_with("/home/ada/")
         });
         assert_eq!(opened.count(), 1);
+        // Where websites keep their sign-in is covered, after the folder
+        // it lies in was closed, and so is what their pages left behind.
+        for sites in [
+            "/home/ada/.local/state/colibrium/sites",
+            "/home/ada/.cache/colibrium/sites",
+        ] {
+            let at = all.iter().position(|word| word == sites).expect(sites);
+            assert_eq!(all[at - 1], "--tmpfs", "{sites}");
+        }
+        let state = all
+            .iter()
+            .position(|word| word == "/home/ada/.local/state/colibrium");
+        let covered = all
+            .iter()
+            .position(|word| word == "/home/ada/.local/state/colibrium/sites");
+        assert!(state.unwrap() < covered.unwrap());
         assert_eq!(
             &all[all.len() - 5..],
             ["--sync-fd", "5", "--", "chrome", "--new-window"]
@@ -517,9 +581,19 @@ mod tests {
                 "/home/ada/.local/share/colibrium",
                 "/data/settings/systemd",
                 "/data/settings/environment.d",
+                "/data/settings/xdg-desktop-portal",
+                "/home/ada/.local/share/xdg-desktop-portal",
+                "/home/ada/.local/share/dbus-1",
             ]
         );
         assert_eq!(guard.open, [Path::new("/data/settings/colibrium/themes")]);
+        assert_eq!(
+            guard.hidden,
+            [
+                Path::new("/home/ada/.local/state/colibrium/sites"),
+                Path::new("/home/ada/.cache/colibrium/sites")
+            ]
+        );
         // With no folder of the person's known, nothing can be kept, and
         // the program is not started.
         assert_eq!(
@@ -610,9 +684,20 @@ mod tests {
             ]
         );
         assert!(all.contains(&"--log".to_owned()));
-        // Nothing of the desktop's own, and nothing that runs a command.
-        let let_through = |name: &str| all.iter().any(|word| word.contains(name));
-        assert!(!let_through("colibrium") && !let_through("systemd"));
+        // Of the desktop's own there is one door, and one call on it: a
+        // file to open. Nothing else of the desktop's, and nothing that
+        // runs a command.
+        let let_through = |name: &str| -> Vec<&String> {
+            all.iter().filter(|word| word.contains(name)).collect()
+        };
+        assert_eq!(
+            let_through("colibrium"),
+            [
+                "--see=dev.colibrium.Open",
+                "--call=dev.colibrium.Open=dev.colibrium.Open.File@/dev/colibrium/Open"
+            ]
+        );
+        assert!(let_through("systemd").is_empty());
         // The system bus has nothing let through.
         let system = all
             .iter()

@@ -22,6 +22,9 @@ function place() {
   });
   const now = themes[at];
   name.textContent = now?.name ?? "";
+  name.parentElement.hidden = !now;
+  get("previous").disabled = at === 0;
+  get("next").disabled = at >= themes.length - 1;
   about.textContent = now?.about ?? "";
   note.textContent = !now ? "" : now.chosen ? "Your theme now" : "Press Enter to use it";
   note.classList.remove("wrong");
@@ -96,7 +99,10 @@ async function fresh() {
   row.focus();
 }
 
+get("previous").addEventListener("click", () => turn(at - 1));
+get("next").addEventListener("click", () => turn(at + 1));
 document.addEventListener("keydown", event => {
+  if (event.target.closest(".clbr-pager")) return;
   const to = { ArrowLeft: at - 1, ArrowRight: at + 1, Home: 0, End: themes.length - 1 }[event.key];
   if (to !== undefined) { event.preventDefault(); return turn(to); }
   if (event.key === "Enter" || event.key === " ") { event.preventDefault(); choose(); }

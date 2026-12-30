@@ -19,7 +19,10 @@ const [places, made] = [get("workspaces"), new Map()];
 function place(id) {
   if (made.has(id)) return made.get(id);
   const [item, button] = [document.createElement("li"), document.createElement("button")];
-  button.textContent = id;
+  const number = document.createElement("span");
+  button.className = "workspace";
+  number.textContent = id;
+  button.append(number, document.createElement("i"));
   button.addEventListener("click", () => workspaces.show(id));
   item.append(button);
   made.set(id, item);
@@ -28,7 +31,11 @@ function place(id) {
 function drawPlaces(list) {
   const items = list.map(({ id, windows, showing }) => {
     const item = place(id);
-    Object.assign(item.firstChild.dataset, { windows });
+    const count = Math.min(windows, 4);
+    const marks = item.firstChild.lastChild;
+    if (marks.childElementCount !== count)
+      marks.replaceChildren(...Array.from({ length: count }, () => document.createElement("b")));
+    item.firstChild.dataset.windows = windows;
     item.firstChild.ariaCurrent = String(showing);
     item.firstChild.ariaLabel = `Workspace ${id}, ${windows === 1 ? "1 window" : `${windows} windows`}`;
     return item;
@@ -45,20 +52,25 @@ if (await allowed("workspaces")) watch("workspaces", drawPlaces, () => drawPlace
 // asks for the item's menu, if it has one.
 const [sections, drawn] = [{}, new Map()];
 for (const section of document.querySelectorAll(".items")) sections[section.dataset.section] = section;
+function centre(button) {
+  const { left, width } = button.getBoundingClientRect();
+  return Math.round(left + width / 2);
+}
 function item(key) {
   if (drawn.has(key)) return drawn.get(key);
   const [entry, button] = [document.createElement("li"), document.createElement("button")];
-  button.append(document.createElement("img"), document.createElement("span"));
+  button.append(document.createElement("img"), document.createElement("span"), document.createElement("clbr-icon"));
   button.firstChild.alt = "";
   // Like a menu, an item opens as the button goes down, not when it comes back up.
   button.addEventListener("pointerdown", event => {
+    button.removeAttribute("title");
     // The marks are there or not: each is an empty text, which is not a yes.
     const [opens, menu] = ["opens" in button.dataset, "menu" in button.dataset];
-    const { left, width } = button.getBoundingClientRect();
-    const at = Math.round(left + width / 2);
+    const at = centre(button);
     if (event.button === 0 && opens) bar.open(key, at).catch(() => {});
     if (event.button === 2 && menu) bar.menu(key, at).catch(() => {});
   });
+  button.addEventListener("pointerleave", () => { button.title = button.dataset.title; });
   entry.append(button);
   drawn.set(key, entry);
   return entry;
@@ -66,16 +78,62 @@ function item(key) {
 // An app may have several items, one for each program running in the
 // background, so an item is told by its key. A program whose own picture
 // cannot be drawn gets the app's.
+// The clock remains readable even when Calendar's bar item is turned off.
+// Use that item for the existing date instead of adding a second icon.
+const dateButton = get("date");
+function openCalendar() {
+  if (dateButton.disabled) return;
+  dateButton.removeAttribute("title");
+  bar.open("calendar", centre(dateButton)).catch(() => {});
+}
+dateButton.addEventListener("pointerdown", event => { if (event.button === 0) openCalendar(); });
+dateButton.addEventListener("click", event => { if (!event.detail) openCalendar(); });
+dateButton.addEventListener("pointerleave", () => { dateButton.title = dateButton.dataset.title; });
+let unread = {};
+function drawerBadge(counts) {
+  unread = counts;
+  const button = drawn.get("drawer")?.firstChild;
+  if (!button) return;
+  const { notifications = 0 } = counts;
+  if (notifications) button.dataset.badge = notifications > 99 ? "99+" : String(notifications);
+  else delete button.dataset.badge;
+  const title = [button.dataset.name];
+  if (notifications) title.push(`${notifications} unread notification${notifications === 1 ? "" : "s"}`);
+  button.dataset.title = button.ariaLabel = title.join(" · ");
+  if (!button.matches(":hover")) button.title = button.dataset.title;
+}
+
 function drawItems(items) {
+  const calendar = items.find(item => item.key === "calendar");
+  dateButton.disabled = !calendar?.opens;
+  dateButton.dataset.title = calendar?.name ?? "";
+  if (!dateButton.matches(":hover")) dateButton.title = dateButton.dataset.title;
+  // Keep the drawer beyond the clock and outside the scrolling status list.
+  items = items.filter(item => item !== calendar).map(item =>
+    item.key === "drawer" ? { ...item, section: "end" } : item
+  );
   for (const [key, entry] of drawn) if (!items.some(each => each.key === key)) { entry.remove(); drawn.delete(key); }
   for (const { key, name, section, icon, spare, text, opens, menu } of items) {
     const entry = item(key);
-    const [button, [picture, words]] = [entry.firstChild, entry.firstChild.children];
-    picture.hidden = !icon;
+    const [button, [picture, words, symbol]] = [entry.firstChild, entry.firstChild.children];
+    const named = icon?.startsWith("/icons/");
+    symbol.hidden = !named;
+    picture.hidden = !icon || named;
     picture.onerror = spare ? () => { picture.onerror = null; picture.src = spare; } : null;
-    if (icon && picture.dataset.from !== icon) { picture.dataset.from = icon; picture.src = icon; }
+    if (icon && picture.dataset.from !== icon) {
+      picture.dataset.from = icon;
+      if (named) symbol.style.setProperty("--icon", `url("${icon}")`);
+      else picture.src = icon;
+    }
     say(words, text);
+    // The native tooltip would cover the popup as soon as it opens.
+    button.dataset.title = name;
+    if (!button.matches(":hover")) button.title = name;
     button.ariaLabel = text ? `${name}: ${text}` : name;
+    if (key === "drawer") {
+      button.dataset.name = name;
+      drawerBadge(unread);
+    }
     // What a press does is kept on the button, as it can change while the item stays.
     for (const [part, on] of [["opens", opens], ["menu", menu]]) {
       if (on) button.dataset[part] = ""; else delete button.dataset[part];
@@ -90,7 +148,10 @@ function drawItems(items) {
     wanted.forEach((entry, at) => { if (section.children[at] !== entry) section.insertBefore(entry, section.children[at] ?? null); });
   }
 }
-if (await allowed("bar.items")) watch("bar.items", drawItems, () => drawItems([]));
+if (await allowed("bar.items")) {
+  watch("bar.items", drawItems, () => drawItems([]));
+  watch("drawer.unread", drawerBadge, () => drawerBadge({}));
+}
 
 // The cup. Pressed, the computer does not lock, go dark or sleep by itself,
 // until it is pressed again or the person logs out. It shows which holds,
@@ -104,6 +165,7 @@ if (await allowed("awake")) {
   watch("awake", ({ on }) => {
     cup.hidden = false;
     cup.ariaPressed = String(on);
+    cup.title = on ? "Allow automatic sleep" : "Keep awake";
   }, () => { cup.hidden = true; });
 }
 

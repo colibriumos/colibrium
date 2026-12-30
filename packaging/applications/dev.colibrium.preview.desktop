@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Preview
+Exec=/usr/lib/colibrium/open-file preview %f
+NoDisplay=true
+Terminal=false
+MimeType=image/png;image/jpeg;image/gif;image/webp;image/svg+xml;image/avif;image/bmp;image/vnd.microsoft.icon;application/pdf;

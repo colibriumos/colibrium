@@ -62,7 +62,9 @@ class Menu extends LitElement {
     if (!entry) return trouble;
     return html`
       <clbr-list act label=${entry.name} @act=${event => this.pick(event.detail.value)}>
-        ${choices(entry).map(({ value, label }) => html`<clbr-row label=${label} .value=${value}></clbr-row>`)}
+        ${choices(entry).map(({ value, label }) => html`<clbr-row label=${label} .value=${value}>
+          <clbr-icon slot="start" name=${value === "open" ? "arrow-up-right" : "x"}></clbr-icon>
+        </clbr-row>`)}
       </clbr-list>${trouble}`;
   }
 }

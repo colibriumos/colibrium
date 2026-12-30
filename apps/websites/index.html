@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Websites</title>
+<link rel="stylesheet" href="/desktop.css">
+<link rel="stylesheet" href="app.css">
+<body>
+  <main>
+    <div class="workspace">
+      <header>
+        <svg class="world" viewBox="0 0 370 167" fill="none" aria-hidden="true" stroke="currentColor" stroke-width="1.4">
+          <g transform="translate(228 103) rotate(-24)">
+            <circle r="94" opacity=".16"/><circle r="108" stroke-dasharray="2 6" opacity=".5"/>
+            <circle r="76" class="core"/>
+            <g opacity=".65">
+              <ellipse rx="47" ry="76"/><ellipse rx="17" ry="76"/>
+              <path d="M-76 0 Q0 21 76 0 M-68 -34 Q0 -9 68 -34 M-47 -59 Q0 -36 47 -59 M-68 34 Q0 53 68 34 M-47 59 Q0 73 47 59"/>
+            </g>
+            <path d="M76 2 C203 40 116 60 0 60 S-203 40 -76 2" stroke-width="2" class="orbit"/>
+            <circle cx="-122" cy="48" r="5" class="star"/>
+          </g>
+          <g transform="translate(66 55) rotate(-8 54 40)" stroke-linejoin="round">
+            <rect width="108" height="80" rx="10" class="window"/>
+            <path d="M0 19H108 M12 10h1m6 0h1m6 0h1" stroke-linecap="round" stroke-width="2"/>
+            <rect x="13" y="32" width="32" height="34" rx="4" class="block"/>
+            <path d="M57 36h37M57 46h24M57 56h29" stroke-width="3" stroke-linecap="round"/>
+            <path d="m76 53 37 18-16 4-7 15Z" stroke-width="3" class="pointer"/>
+          </g>
+          <path d="M126 12q0 13 12 13-12 0-12 13 0-13-12-13 12 0 12-13ZM323 37q0 8 8 8-8 0-8 8 0-8-8-8 8 0 8-8Z" class="star"/>
+        </svg>
+        <h1>Websites</h1>
+        <p>Give a website its own window, sign-in and launcher icon.</p>
+        <form id="tools">
+          <clbr-search>
+            <clbr-icon name="link"></clbr-icon>
+            <input id="address" type="search" inputmode="url" placeholder="Website address" aria-label="Website address" autocomplete="off" autocapitalize="off" spellcheck="false" autofocus required>
+          </clbr-search>
+          <button id="add" class="primary"><clbr-icon name="plus"></clbr-icon><span>Add website</span></button>
+        </form>
+      </header>
+      <websites-panel></websites-panel>
+    </div>
+  </main>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

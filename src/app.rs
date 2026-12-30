@@ -2,8 +2,10 @@
 //! The view can load that directory and call the desktop, and nothing else.
 use crate::{
     access::{self, Refusal, State, Store, Surface, Verdict},
-    background, bluetooth, bus, clips, displays, hyprland, icons, idle, items, jobs, keys, look,
-    net, notes, packages, place, power, programs, running, sound, surface, system, wifi, wrap,
+    apps::Apps,
+    background, bluetooth, bus, clips, command, commands, displays, files, hyprland, icons, idle,
+    items, jobs, keys, look, made, net, notes, packages, place, power, programs, running, site,
+    sites, sound, surface, system, wifi, wrap,
 };
 use gtk::{gio, glib, prelude::*};
 use serde_json::{Value, json};
@@ -71,14 +73,7 @@ const UNREAD: &str = "The desktop could not read the list of software.";
 /// Asks a page to read the desktop's look again, after the person changed
 /// it. The new sheet is fetched beside the old one, which goes when the
 /// new one has arrived, so the page is never without a look.
-const RELOOK: &str = r#"for (const link of document.querySelectorAll('link[rel~="stylesheet"]')) {
-  if (new URL(link.href, location.href).pathname !== "/desktop.css" || link.dataset.going) continue;
-  const next = link.cloneNode();
-  next.href = "/desktop.css?" + Date.now();
-  next.addEventListener("load", () => link.remove());
-  link.dataset.going = "";
-  link.after(next);
-}"#;
+const RELOOK: &str = include_str!("relook.js");
 
 thread_local! {
     /// Every view this process shows, to be told when the look changes.
@@ -206,14 +201,56 @@ const POLICY: &str = "default-src 'none'; script-src 'self'; style-src 'self'; i
 const SHUT: &str = "default-src 'none'";
 
 /// The page's policy with the sites its manifest lists, so the engine
-/// stops a request to anywhere else before it is made.
-fn policy(sites: &[net::Site]) -> String {
+/// stops a request to anywhere else before it is made. `styles` lets the
+/// page's own scripts write styles into it, which an editor component
+/// does for its colours. No script comes of that: scripts are still the
+/// app's own files and nothing else.
+fn policy(sites: &[net::Site], styles: bool) -> String {
     let reach: String = sites
         .iter()
         .map(|site| format!(" https://{}", net::name(site)))
         .collect();
-    POLICY.replace("connect-src 'self'", &format!("connect-src 'self'{reach}"))
+    let policy = POLICY.replace("connect-src 'self'", &format!("connect-src 'self'{reach}"));
+    match styles {
+        true => policy.replace("style-src 'self'", "style-src 'self' 'unsafe-inline'"),
+        false => policy,
+    }
 }
+
+/// The policy of an app's page, from its manifest. Only an app that came
+/// with the desktop may ask for styles written by its scripts.
+fn policy_of(desk: &Desk) -> String {
+    let manifest = access::manifest(&desk.root);
+    let styles = manifest.styles && desk.apps().ours(&desk.id);
+    policy(&manifest.sites, styles)
+}
+
+/// For someone writing an app: with this set where the app is started,
+/// what its page writes to its console goes to the service's log, and so
+/// does an error nothing caught. A worker's console is not carried.
+const CONSOLE: &str = "CLBR_CONSOLE";
+
+/// Hands the page's console to the host, and leaves the console as it was.
+const SAID: &str = "(() => {
+    const words = part => {
+        try {
+            if (part instanceof Error) return `${part.name}: ${part.message}\n${part.stack ?? ''}`;
+            return typeof part === 'string' ? part : JSON.stringify(part) ?? String(part);
+        } catch { return String(part); }
+    };
+    const say = (level, parts) => {
+        try { webkit.messageHandlers.said.postMessage(`${level}: ${parts.map(words).join(' ')}`); } catch {}
+    };
+    for (const level of ['debug', 'log', 'info', 'warn', 'error']) {
+        const own = console[level];
+        console[level] = (...parts) => { say(level, parts); own.apply(console, parts); };
+    }
+    addEventListener('error', event => say('error', [event.message, `at ${event.filename}:${event.lineno}`]));
+    addEventListener('unhandledrejection', event => say('error', ['Nothing caught', event.reason]));
+})();";
+
+/// The most of one console line that is logged.
+const SAID_MOST: usize = 4000;
 
 /// Names the socket of the helper that connects to the internet for this app.
 const HELPER: &str = "CLBR_NET";
@@ -290,25 +327,25 @@ fn hung() -> String {
         transform: translateX(clamp(0px, calc(var(--under, 50vw) - 50%), calc(100vw - 100%)));
         /* The card grows out of its item in the bar and settles with a small spring. */
         transform-origin: var(--under, 50vw) {top}px;
-        animation: arrive .4s var(--settle) both;
+        animation: arrive var(--panel-enter) var(--panel-spring) both;
     }}
     /* Closed, a popup stays drawn, out of sight. The host marks it away: the card goes back
        toward its item, and arrives again each time it is opened. */
-    html[data-away] {{ opacity: 0; animation: leave .11s ease-in both; }}
+    html[data-away] {{ opacity: 0; animation: leave var(--panel-exit) var(--ease-exit) both; }}
     html[data-away] body > * {{ animation: none; }}
     body {{
         display: flex; flex-direction: column; height: auto; max-height: calc(100vh - {room}px);
-        background: var(--glass);
+        background: var(--panel-fill);
         border: 1px solid var(--glass-edge); border-radius: var(--round-panel);
         box-shadow: var(--glass-shade);
     }}
     /* What the card holds comes a moment after the card. */
-    body > * {{ animation: inside .22s .08s ease-out both; }}
+    body > * {{ animation: inside var(--panel-enter) var(--ease-enter) both; }}
     body > :is(nav, header, main) {{ min-height: 0; max-width: 100%; background: none; box-shadow: none; }}
-    body > main {{ padding: 1rem 1.2rem; }}
-    @keyframes arrive {{ from {{ opacity: 0; scale: .76 .5; }} 30% {{ opacity: 1; }} }}
-    @keyframes leave {{ from {{ opacity: 1; scale: 1; }} to {{ opacity: 0; scale: .92 .8; }} }}
-    @keyframes inside {{ from {{ opacity: 0; translate: 0 -.45rem; }} }}
+    body > main {{ padding: var(--panel-inset); }}
+    @keyframes arrive {{ from {{ opacity: 0; scale: var(--panel-scale); }} 30% {{ opacity: 1; }} }}
+    @keyframes leave {{ from {{ opacity: 1; scale: 1; }} to {{ opacity: 0; scale: .96 .91; }} }}
+    @keyframes inside {{ from {{ opacity: 0; translate: 0 -.65rem; }} }}
     @media (prefers-reduced-motion: reduce) {{ html, html[data-away], body > * {{ animation: none; }} }}
 }}",
         room = top + bottom
@@ -368,6 +405,7 @@ pub fn content_type(file: &Path) -> &'static str {
         "webp" => "image/webp",
         "jxl" => "image/jxl",
         "woff2" => "font/woff2",
+        "ttf" => "font/ttf",
         _ => "application/octet-stream",
     }
 }
@@ -421,7 +459,43 @@ struct Part {
 
 /// Everything an app can reach, in one table. The host checks calls against
 /// it, and developers and agents read it through `desktop.describe`.
-const PARTS: [Part; 65] = [
+const PARTS: [Part; 89] = [
+    Part {
+        name: "drawer.unread",
+        value: true,
+        access: None,
+        about: "Bundled bar and drawer only. How many notices are unread, without their content.",
+    },
+    Part {
+        name: "storage.get",
+        value: false,
+        access: Some(access::STORAGE),
+        about: "Read this app's JSON value by key, or null if absent.",
+    },
+    Part {
+        name: "storage.set",
+        value: false,
+        access: Some(access::STORAGE),
+        about: "Replace this app's JSON value by key. Up to 60 KiB each, 256 keys.",
+    },
+    Part {
+        name: "storage.remove",
+        value: false,
+        access: Some(access::STORAGE),
+        about: "Remove this app's value by key.",
+    },
+    Part {
+        name: "events.emit",
+        value: false,
+        access: Some(access::BACKEND),
+        about: "Send a live JSON message to this app's listening contexts.",
+    },
+    Part {
+        name: "events",
+        value: true,
+        access: Some(access::BACKEND),
+        about: "Live messages from this app's own views and backend.",
+    },
     Part {
         name: "system.stats",
         value: true,
@@ -434,7 +508,7 @@ const PARTS: [Part; 65] = [
         value: false,
         access: Some("apps.list"),
         about: "Every installed app: [{ app, name, surface, opens, about, words, kind, glyph, \
-            icon }]. The surface is \"tile\", \"panel\", \"bar\" or \"corner\". `glyph` names \
+            icon }]. The surface is \"tile\", \"panel\", \"bar\", \"drawer\", \"sign\" or \"corner\". `glyph` names \
             one of the desktop's icons, at /icons/<glyph>.svg. After the desktop's own apps \
             come the programs installed on this computer, each a tile with { program: true, \
             about, icon } and a name ending in .desktop. With `icon`, an app's or a program's \
@@ -464,10 +538,29 @@ const PARTS: [Part; 65] = [
         name: "notifications",
         value: true,
         access: Some("notifications"),
-        about: "Every notification not yet dismissed, newest first: \
+        about: "Active banners, newest first: \
             [{ id, app, name, title, body, time }]. An app from outside the desktop has no app. \
             Time is in milliseconds since 1970. One the desktop keeps up until something is \
             over also has stays: true.",
+    },
+    Part {
+        name: "notifications.expire",
+        value: false,
+        access: Some("notifications"),
+        about: "Takes { id } and retires an unpinned banner without marking it read.",
+    },
+    Part {
+        name: "notifications.history",
+        value: true,
+        access: Some("notifications.history"),
+        about: "Up to 50 notices from this session, newest first, including expired banners. \
+            Each has id, app, name, title, body, time, read and optionally stays.",
+    },
+    Part {
+        name: "notifications.update",
+        value: false,
+        access: Some("notifications.history"),
+        about: "Takes { ids, action } for up to 50 notification ids. The action is read, unread or clear.",
     },
     Part {
         name: "notifications.dismiss",
@@ -753,7 +846,7 @@ const PARTS: [Part; 65] = [
         value: true,
         access: Some("bar.items"),
         about: "For the app that is the bar. The items the person allowed: \
-            [{ app, key, name, section, icon, text, opens, menu }]. The icon is an address. \
+            [{ app, key, name, section, icon, text, opens, menu }]. The icon is an address. A named icon at /icons/<name>.svg takes the bar colour. \
             `opens` says whether a click does anything, and `menu` whether the item has a \
             menu. An app may ask for one item for each program running in the background, \
             with \"each\": \"program\": those share the app, differ in key, and carry the \
@@ -765,7 +858,8 @@ const PARTS: [Part; 65] = [
         access: Some("bar.items"),
         about: "For the app that is the bar. Takes { key, at } for a click on an item. It \
             opens the page the item leads to, under the point `at` pixels from the left of \
-            the screen, and opening one that is open closes it. For an item that stands for a \
+            the screen, and opening one that is open closes it. The drawer toggles its reserved \
+            strip instead. For an item that stands for a \
             program it opens that program, which the desktop does itself: no page of the \
             item's app runs.",
     },
@@ -872,6 +966,12 @@ const PARTS: [Part; 65] = [
             /desktop/icon/small/<package>.",
     },
     Part {
+        name: "packages.lookup",
+        value: false,
+        access: Some(access::SOFTWARE),
+        about: "Takes { names }, up to 40 package names. Gives search rows in order, skipping missing packages.",
+    },
+    Part {
         name: "packages.installed",
         value: false,
         access: Some(access::SOFTWARE),
@@ -946,6 +1046,15 @@ const PARTS: [Part; 65] = [
         about: "Closes this app's window. A panel or bar is hidden and stays ready.",
     },
     Part {
+        name: "window.unsaved",
+        value: false,
+        access: None,
+        about: "Takes { unsaved }. While it is true, closing the app's tile first fires the \
+            window event `leave`, for the page to ask about the work that is not saved. The \
+            page then calls window.close, or this again to stay open. A second close with \
+            no word from the page closes the tile.",
+    },
+    Part {
         name: "access.state",
         value: false,
         access: None,
@@ -966,10 +1075,119 @@ const PARTS: [Part; 65] = [
             desktop ask again with \"ask\". It cannot allow anything.",
     },
     Part {
+        name: "sites.list",
+        value: false,
+        access: Some(access::SITES),
+        about: "The websites the person made apps of: [{ app, name, address, host, also, \
+            glyph, icon }]. Hand one to <clbr-mark> for its picture. Only the desktop's own \
+            Websites app may ask, as for the four calls after this one.",
+    },
+    Part {
+        name: "sites.look",
+        value: false,
+        access: Some(access::SITES),
+        about: "Takes { address }, as a person types one: \"gmail.com\". The desktop loads \
+            the site where no window shows and nothing is kept, and answers { address, host, \
+            name, picture, also }: the address made whole, what the site is called, its \
+            picture as an address a page can show or null, and the other hosts the address \
+            led through. It refuses, and says why, when the site cannot be reached.",
+    },
+    Part {
+        name: "sites.add",
+        value: false,
+        access: Some(access::SITES),
+        about: "Takes { address, name } and makes an app of that website, with the picture \
+            and the other hosts the last look at that address found. Answers { app }. The \
+            app shows the site in a window of its own with a sign-in of its own, and its \
+            pages get nothing of the desktop.",
+    },
+    Part {
+        name: "sites.remove",
+        value: false,
+        access: Some(access::SITES),
+        about: "Takes { app } as the list names it. Closes that website's app, and removes \
+            it and the sign-in the site kept on this computer. Answers { name }.",
+    },
+    Part {
+        name: "sites.open",
+        value: false,
+        access: Some(access::SITES),
+        about: "Takes { app } as the list names it and opens that website's app.",
+    },
+    Part {
+        name: "commands.list",
+        value: false,
+        access: Some(access::COMMANDS),
+        about: "The terminal commands the person made apps of: [{ app, name, command, glyph, \
+            icon }]. Hand one to <clbr-mark> for its picture. Only the desktop's own Commands \
+            app may ask, as for the four calls after this one.",
+    },
+    Part {
+        name: "commands.look",
+        value: false,
+        access: Some(access::COMMANDS),
+        about: "Takes { command }, as a person types one: \"btop\". Answers { command, name, \
+            program, picture, glyph }: the command as it will be run, what to call the app, \
+            the program it starts or null, and that program's picture as an address a page \
+            can show or null. It runs nothing but the person's shell, asked whether it finds \
+            the program, and refuses, saying so, when it does not.",
+    },
+    Part {
+        name: "commands.add",
+        value: false,
+        access: Some(access::COMMANDS),
+        about: "Takes { command, name } and makes an app of that command, with the picture \
+            the desktop finds for it. Answers { app }. The app is a window with a terminal \
+            that runs the command as the person's shell does, with nothing held back, so \
+            show the command in full before asking for this.",
+    },
+    Part {
+        name: "commands.remove",
+        value: false,
+        access: Some(access::COMMANDS),
+        about: "Takes { app } as the list names it. Closes that command's app, which ends \
+            what it runs, and removes it. Answers { name }.",
+    },
+    Part {
+        name: "commands.open",
+        value: false,
+        access: Some(access::COMMANDS),
+        about: "Takes { app } as the list names it and opens that command's app.",
+    },
+    Part {
+        name: "files.opened",
+        value: false,
+        access: None,
+        about: "The file the person opened this app with: { name, type, size, address }, or \
+            null when it was opened by itself. Read the bytes at `address`, as the source of \
+            an image or with fetch: no other file can be read. Only an app that came with the \
+            desktop is ever opened with a file, of a kind its app.json lists under \"opens\". \
+            It refuses, and says why, when the file it was given cannot be shown.",
+    },
+    Part {
+        name: "files.pick",
+        value: false,
+        access: None,
+        about: "Shows the person the window to pick a file in, with the kinds this app's \
+            app.json lists under \"opens\". The file they pick takes the place of the one \
+            the app held: it answers as files.opened does, or null when they picked none. \
+            The page names no file and no folder. Only for an app that came with the desktop.",
+    },
+    Part {
+        name: "files.place",
+        value: false,
+        access: None,
+        about: "Takes { name }, a name to offer and no folder. Shows the person the window \
+            to save in, and answers { name } with the name they gave, or null. The text \
+            then written with PUT to /desktop/opened/new becomes that file, which the app \
+            holds from then on. Only for an app that came with the desktop that edits text.",
+    },
+    Part {
         name: "desktop.describe",
         value: false,
         access: None,
-        about: "This list: every value and call with the access it needs.",
+        about: "This list: every value and call with the access it needs, and whether a \
+            background script may use it.",
     },
 ];
 
@@ -980,6 +1198,24 @@ fn part(name: &str) -> Option<&'static Part> {
 /// The access each desktop call needs. `Some(None)` is open to every app.
 fn needs(call: &str) -> Option<Option<&'static str>> {
     part(call).map(|part| part.access)
+}
+
+/// The kind of access a request would use, when a script with no window
+/// may not have it. A picture the desktop serves counts as the kind that
+/// lets a page see it.
+fn kept_from_unseen(name: &str) -> Option<&'static str> {
+    let pictures = [
+        (PICTURE, access::RUNNING),
+        (ICON, access::SOFTWARE),
+        (BEHIND, access::BACKGROUND),
+        (COPIED, access::CLIPBOARD),
+    ];
+    let picture = pictures.iter().find(|(start, _)| name.starts_with(start));
+    let kind = match picture {
+        Some((_, kind)) => *kind,
+        None => part(name.strip_prefix(WATCH).unwrap_or(name))?.access?,
+    };
+    (!access::unseen(kind)).then_some(kind)
 }
 
 /// A held request to watch a value is named with this before the value.
@@ -1085,6 +1321,7 @@ pub const HOST_CALLS: &str = "dev.colibrium.Host";
 pub struct Desk {
     id: String,
     root: PathBuf,
+    apps: Apps,
     store: Store,
     waiting: RefCell<Vec<Waiting>>,
     /// What the card on screen asks about. Empty when there is no card.
@@ -1097,6 +1334,14 @@ pub struct Desk {
     warning: RefCell<Option<Warning>>,
     /// Closes the app's window when the page asks.
     closing: RefCell<Option<Box<dyn Fn()>>>,
+    /// Whether the page says it holds work that is not saved, and whether
+    /// it was already told that the person wants its window closed.
+    unsaved: Cell<bool>,
+    told_leaving: Cell<bool>,
+    /// Whether the window to pick a file in is showing for this page, and
+    /// where the person said the next new file goes.
+    picking: Cell<bool>,
+    place: RefCell<Option<PathBuf>>,
     /// Says whether the app's window has the keyboard.
     holding: RefCell<Option<Box<dyn Fn() -> bool>>>,
     /// Whether changes to the workspaces are being passed on to watchers.
@@ -1124,7 +1369,8 @@ pub struct Desk {
     /// The change as last heard. Null while nothing is changing.
     pace: RefCell<Value>,
     /// Passes changes to the kept notifications on to watchers.
-    noting: RefCell<Option<(gio::FileMonitor, gio::OwnerId)>>,
+    noting: RefCell<Option<gio::FileMonitor>>,
+    notification_bus: RefCell<Option<gio::OwnerId>>,
     /// Passes changes to what apps put in the bar on to watchers.
     itemizing: RefCell<Option<gio::FileMonitor>>,
     /// Watches the two folders that hold the idle times and being kept awake.
@@ -1143,6 +1389,9 @@ pub struct Desk {
     warned: RefCell<HashSet<String>>,
     /// Takes the engine's connections to pass to the helper outside.
     bridge: RefCell<Option<gio::SocketService>>,
+    backend: OnceCell<String>,
+    events: RefCell<Option<crate::appdata::Listener>>,
+    storing: Cell<usize>,
     /// The last processor reading and the load it gave.
     reading: Cell<Option<((u64, u64), f64)>>,
     watching: RefCell<Vec<Watch>>,
@@ -1150,6 +1399,8 @@ pub struct Desk {
     ticking: Cell<bool>,
     /// The last reading sent, for a page that starts watching between two.
     latest: RefCell<Option<String>>,
+    /// What the last look at a website found, for the app made of it next.
+    looked: RefCell<Option<sites::Looked>>,
     /// The software this computer can install, once something asked for it.
     catalog: RefCell<Option<Rc<packages::Catalog>>>,
     /// The programs last listed, kept for the pictures asked for after.
@@ -1180,6 +1431,7 @@ impl Desk {
         Rc::new(Desk {
             id: id.to_owned(),
             root: root.to_owned(),
+            apps: Apps::around(root),
             store,
             waiting: RefCell::default(),
             asking: RefCell::default(),
@@ -1188,6 +1440,10 @@ impl Desk {
             question: RefCell::default(),
             warning: RefCell::default(),
             closing: RefCell::default(),
+            unsaved: Cell::default(),
+            picking: Cell::default(),
+            place: RefCell::default(),
+            told_leaving: Cell::default(),
             holding: RefCell::default(),
             following: Cell::default(),
             screens: RefCell::default(),
@@ -1202,6 +1458,7 @@ impl Desk {
             pacing: RefCell::default(),
             pace: RefCell::default(),
             noting: RefCell::default(),
+            notification_bus: RefCell::default(),
             itemizing: RefCell::default(),
             resting: RefCell::default(),
             rested: RefCell::default(),
@@ -1210,9 +1467,13 @@ impl Desk {
             shaping: RefCell::default(),
             warned: RefCell::default(),
             bridge: RefCell::default(),
+            backend: OnceCell::new(),
+            events: RefCell::default(),
+            storing: Cell::default(),
             reading: Cell::default(),
             watching: RefCell::default(),
             ticking: Cell::default(),
+            looked: RefCell::default(),
             latest: RefCell::default(),
             catalog: RefCell::default(),
             programs: RefCell::default(),
@@ -1252,6 +1513,168 @@ impl Desk {
                 then(catalog.as_deref());
             }
         });
+    }
+
+    /// Shows the person the system's window to pick a file in, or with
+    /// `saves` the one to save in, offering that name. The window is the
+    /// file manager's or GTK's, not the page's: the page names no folder and
+    /// learns of none. A picked file is read as one this app may be handed
+    /// and takes the place of the one it held. A place to save in is kept
+    /// for the text that follows, and only its name is said.
+    fn pick(self: &Rc<Self>, saves: Option<&str>, request: &URISchemeRequest) {
+        if !self.apps().ours(&self.id) {
+            let message = "Only the desktop's own apps ask the person for a file.";
+            return refuse(request, 403, "NotAllowedError", message);
+        }
+        let manifest = access::manifest(&self.root);
+        if saves.is_some() && !manifest.edits.iter().any(|edits| edits == files::TEXT) {
+            let message = format!("{} does not save files.", manifest.name);
+            return refuse(request, 403, "NotAllowedError", &message);
+        }
+        let window = request.web_view().and_then(|view| view.root());
+        let window = window.and_then(|root| root.downcast::<gtk::Window>().ok());
+        let Some(window) = window.filter(|_| self.backend.get().is_none()) else {
+            let message = "Only a window of the app asks the person for a file.";
+            return refuse(request, 403, "NotAllowedError", message);
+        };
+        if self.picking.replace(true) {
+            let message = "The person is already being asked for a file.";
+            return refuse(request, 409, "InvalidStateError", message);
+        }
+        let dialog = gtk::FileDialog::new();
+        dialog.set_modal(true);
+        // It opens where the file the app holds is.
+        let held = files::handed();
+        let beside = held.as_ref().and_then(|held| held.path.parent());
+        if let Some(folder) = beside {
+            dialog.set_initial_folder(Some(&gio::File::for_path(folder)));
+        }
+        let (desk, request) = (self.clone(), request.clone());
+        let Some(name) = saves else {
+            dialog.set_title(&format!("Open in {}", manifest.name));
+            let filter = gtk::FileFilter::new();
+            filter.set_name(Some(&format!("What {} opens", manifest.name)));
+            for kind in files::shown(&manifest) {
+                filter.add_mime_type(kind);
+            }
+            let filters = gio::ListStore::new::<gtk::FileFilter>();
+            filters.append(&filter);
+            dialog.set_filters(Some(&filters));
+            dialog.set_default_filter(Some(&filter));
+            return dialog.open(Some(&window), gio::Cancellable::NONE, move |picked| {
+                desk.picking.set(false);
+                let path = picked.ok().and_then(|file| file.path());
+                let Some(path) = path else {
+                    return answer(&request, Value::Null);
+                };
+                match files::read(&path, &manifest) {
+                    Ok(file) => {
+                        let said = file.said();
+                        files::hand(Ok(file));
+                        answer(&request, said)
+                    }
+                    Err(why) => refuse(&request, 404, "NotReadableError", &why),
+                }
+            });
+        };
+        dialog.set_title("Save as");
+        dialog.set_initial_name(Some(name));
+        dialog.save(Some(&window), gio::Cancellable::NONE, move |picked| {
+            desk.picking.set(false);
+            let path = picked.ok().and_then(|file| file.path());
+            let name = path.as_ref().and_then(|path| path.file_name());
+            let name = name.and_then(|name| name.to_str()).map(str::to_owned);
+            match (path, name) {
+                (Some(path), Some(name)) => {
+                    desk.place.replace(Some(path));
+                    answer(&request, json!({ "name": name }))
+                }
+                _ => answer(&request, Value::Null),
+            }
+        });
+    }
+
+    /// Answers with the bytes of the file the person opened this app with,
+    /// and of no other: the page names no file. It is never a page, and
+    /// nothing made out of it may do anything.
+    ///
+    /// Asked with PUT it writes the page's text to that file, for an app
+    /// that edits it. `over` writes also when something else changed the
+    /// file since the page read it. Otherwise that is refused, for the
+    /// page to ask the person first.
+    fn opened(self: &Rc<Self>, name: &str, request: &URISchemeRequest) {
+        let over = name == files::OVER;
+        let handed = files::handed().filter(|_| self.apps().ours(&self.id));
+        if request.http_method().as_deref() == Some("PUT") {
+            let most = files::MOST as usize + 1;
+            let body = request.http_body();
+            let text = body.and_then(|body| {
+                let mut text = Vec::new();
+                // The engine hands the body over in pieces.
+                while text.len() < most {
+                    let piece = body.read_bytes(1 << 20, gio::Cancellable::NONE).ok()?;
+                    if piece.is_empty() {
+                        break;
+                    }
+                    text.extend_from_slice(&piece);
+                }
+                Some(text)
+            });
+            if name == files::NEW {
+                // The place is used once, whatever comes of it.
+                let place = self.place.take().filter(|_| self.apps().ours(&self.id));
+                let made = place.ok_or_else(|| "The person chose no place to save in.".to_owned());
+                let manifest = access::manifest(&self.root);
+                let made = made
+                    .and_then(|place| files::make(&place, &text.unwrap_or_default(), &manifest));
+                return match made {
+                    Ok(file) => {
+                        let said = file.said();
+                        files::hand(Ok(file));
+                        files::seen();
+                        answer(request, said)
+                    }
+                    Err(why) => refuse(request, 403, "NotAllowedError", &why),
+                };
+            }
+            let saved = match (handed, text) {
+                (Some(_), Some(text)) => files::save(&text, over),
+                // A text with nothing in it comes with no body at all.
+                (Some(_), None) => files::save(&[], over),
+                _ => Err(files::Kept::Refused(
+                    "This app was not opened with a file.".to_owned(),
+                )),
+            };
+            return match saved {
+                Ok(size) => answer(request, json!({ "size": size })),
+                Err(files::Kept::Changed) => refuse(
+                    request,
+                    409,
+                    "InvalidStateError",
+                    "The file was changed by something else since it was opened.",
+                ),
+                Err(files::Kept::Refused(why)) => refuse(request, 403, "NotAllowedError", &why),
+            };
+        }
+        let stream = handed.and_then(|handed| {
+            let stream = gio::File::for_path(&handed.path).read(gio::Cancellable::NONE);
+            Some((handed, stream.ok()?))
+        });
+        let Some((handed, stream)) = stream else {
+            let message = "This app was not opened with a file.";
+            return refuse(request, 404, "NotFoundError", message);
+        };
+        // From here on a change to the file by something else shows.
+        files::seen();
+        let size = handed
+            .path
+            .metadata()
+            .map_or(handed.size, |about| about.len());
+        let response = URISchemeResponse::new(&stream, size as i64);
+        response.set_status(200, None);
+        response.set_content_type(handed.kind);
+        held(&response, SHUT);
+        request.finish_with_response(&response);
     }
 
     /// Answers with the picture of the app inside a package, for an app the
@@ -1434,7 +1857,13 @@ impl Desk {
     fn picture(self: &Rc<Self>, program: &str, request: &URISchemeRequest) {
         let manifest = access::manifest(&self.root);
         // The bar draws the picture of a program that runs in the background.
-        let sees = ["apps.list", access::RUNNING, "bar.items"];
+        let sees = [
+            "apps.list",
+            access::RUNNING,
+            "bar.items",
+            access::SITES,
+            access::COMMANDS,
+        ];
         let may =
             |kind: &&str| access::verdict(&self.store, &self.id, &manifest, kind) == Verdict::Run;
         if !sees.iter().any(may) {
@@ -1444,8 +1873,10 @@ impl Desk {
         // An app's own picture is a file in its folder. A program's is the system's.
         let file = match valid(program) {
             true => {
-                let root = self.apps().join(program);
-                let own = items::own(&root, access::manifest(&root).icon.as_ref());
+                let own = self
+                    .apps()
+                    .root(program)
+                    .and_then(|root| items::own(&root, access::manifest(&root).icon.as_ref()));
                 own.map(|(file, _)| file)
             }
             false => {
@@ -1471,9 +1902,9 @@ impl Desk {
         match id.ends_with(programs::ENDING) {
             true => programs::find(id).map(|program| program.name),
             false => {
-                let root = self.apps().join(id);
-                let installed = valid(id) && root.join("app.json").is_file();
-                installed.then(|| access::manifest(&root).name)
+                let root = self.apps().root(id);
+                let root = root.filter(|root| root.join("app.json").is_file());
+                root.map(|root| access::manifest(&root).name)
             }
         }
     }
@@ -1484,6 +1915,22 @@ impl Desk {
     /// cannot change the desktop or act for the person. A terminal the
     /// desktop knows starts as it always did.
     pub fn run_program(id: &str) -> Result<(), &'static str> {
+        Self::run_program_with(id, None)
+    }
+
+    /// Starts the same way a program that is to open one address of the
+    /// web: the person's browser, for a link in a website shown as an app.
+    /// The address is a page's own words. It is one word of the command and
+    /// nothing reads it on the way: the service manager is told to leave
+    /// what looks like a setting's name in it alone.
+    pub fn open_address(id: &str, address: &str) -> Result<(), &'static str> {
+        match crate::site::host(address) {
+            Some(_) => Self::run_program_with(id, Some(address)),
+            None => Err("That is not an address of the web."),
+        }
+    }
+
+    fn run_program_with(id: &str, address: Option<&str>) -> Result<(), &'static str> {
         let missing = "No program is installed under that name.";
         let failed = "The desktop could not start that program.";
         let program = programs::find(id).ok_or(missing)?;
@@ -1516,6 +1963,10 @@ impl Desk {
             // Without this the helpers were stopped with the first process,
             // and the program died a moment after it started.
             .arg("--property=ExitType=cgroup")
+            // Left to itself the service manager puts the person's settings
+            // where a "$" stands in the command. An address could name any
+            // of them and carry its value to a site.
+            .args(address.map(|_| "--expand-environment=no"))
             // It opens on the desktop that started it. Left to the services'
             // shared environment it opens on whichever desktop set that last,
             // which is another one when this desktop runs in a window.
@@ -1555,7 +2006,7 @@ impl Desk {
                 ]),
             None => command.arg("--"),
         };
-        let started = command.args(&program.command).spawn();
+        let started = command.args(&program.command).args(address).spawn();
         let mut child = started.map_err(|_| failed)?;
         std::thread::spawn(move || child.wait());
         Ok(())
@@ -1592,6 +2043,16 @@ impl Desk {
     }
 
     /// `close` takes the app's window away when its page asks.
+    /// Whether a close the person asked for should wait for the page: it
+    /// holds work that is not saved and has not been told yet. It is told
+    /// once. A close asked for again, with no word from the page in
+    /// between, goes through: no page keeps its window open.
+    pub fn holds(&self) -> bool {
+        let waits = self.unsaved.get() && !self.told_leaving.get();
+        self.told_leaving.set(waits || self.told_leaving.get());
+        waits
+    }
+
     pub fn on_close(&self, close: impl Fn() + 'static) {
         self.closing.replace(Some(Box::new(close)));
     }
@@ -1666,26 +2127,32 @@ impl Desk {
     }
 
     /// Starts passing changes to the kept notifications on to watchers.
-    fn note(self: &Rc<Self>) {
-        if self.noting.borrow().is_some() {
-            return;
-        }
+    fn note(self: &Rc<Self>, banners: bool) {
         let Some(dir) = notes::dir().filter(|dir| notes::ready(dir).is_ok()) else {
             return;
         };
+        // Opening history must never acquire the desktop's notification bus name.
+        if banners && self.notification_bus.borrow().is_none() {
+            self.notification_bus
+                .replace(Some(bus::listen(dir.clone())));
+        }
+        if self.noting.borrow().is_some() {
+            return;
+        }
         let desk = Rc::downgrade(self);
         let monitor = surface::follow(&dir, Duration::from_millis(20), move || {
             if let Some(desk) = desk.upgrade() {
                 desk.publish("notifications");
+                desk.publish("notifications.history");
+                desk.publish("drawer.unread");
             }
         });
-        // Whoever shows the notifications also takes them from apps outside the desktop.
-        self.noting.replace(Some((monitor, bus::listen(dir))));
+        self.noting.replace(Some(monitor));
     }
 
-    /// The folder every installed app is in.
-    fn apps(&self) -> &Path {
-        self.root.parent().unwrap_or(&self.root)
+    /// Where every app is: the desktop's own and the ones the person installed.
+    fn apps(&self) -> &Apps {
+        &self.apps
     }
 
     /// Starts passing on which programs run and which of them show a window.
@@ -1898,7 +2365,12 @@ impl Desk {
     /// Starts another app, or one of its parts. The page names it, and the
     /// host does the starting.
     fn start(&self, app: &str, part: &[&str]) -> Result<(), &'static str> {
-        if !valid(app) || !self.apps().join(app).join("index.html").is_file() {
+        let root = self.apps().root(app);
+        if !root.is_some_and(|root| match part.is_empty() {
+            // A website or a command has no page of its own to start with.
+            true => root.join("index.html").is_file() || access::manifest(&root).made(),
+            false => root.join("app.json").is_file(),
+        }) {
             return Err("No app is installed under that name.");
         }
         let home = place::programs().ok_or("The desktop is not installed.")?;
@@ -1913,6 +2385,114 @@ impl Desk {
         Ok(())
     }
 
+    /// Looks a website up for its name and picture, and answers when that
+    /// is done. This host has no network of its own, and a stranger's page
+    /// is not read in it: the look runs as a program in a service of its
+    /// own, which ends with the look and is ended if it does not.
+    fn look_up(self: &Rc<Self>, address: String, request: &URISchemeRequest) {
+        let failed = "The desktop could not look the site up.";
+        let Ok(program) = std::env::current_exe() else {
+            return refuse(request, 500, "NotReadableError", failed);
+        };
+        let mut command: Vec<std::ffi::OsString> = [
+            "systemd-run",
+            "--user",
+            "--wait",
+            "--pipe",
+            "--collect",
+            "--quiet",
+            // An address may hold a "$", which is not a setting to fill in.
+            "--expand-environment=no",
+            "--property=NoNewPrivileges=yes",
+            "--property=RuntimeMaxSec=45",
+            "--setenv=GDK_BACKEND=wayland",
+        ]
+        .map(Into::into)
+        .into();
+        command.extend(SCREEN.iter().filter_map(|name| {
+            let value = std::env::var(name).ok().filter(|value| !value.is_empty())?;
+            Some(format!("--setenv={name}={value}").into())
+        }));
+        command.extend([program.into_os_string(), "--look".into(), (&address).into()]);
+        let command: Vec<&std::ffi::OsStr> = command.iter().map(|word| word.as_os_str()).collect();
+        let flags = gio::SubprocessFlags::STDOUT_PIPE | gio::SubprocessFlags::STDERR_SILENCE;
+        let Ok(looking) = gio::Subprocess::newv(&command, flags) else {
+            return refuse(request, 500, "NotReadableError", failed);
+        };
+        let (desk, request) = (Rc::downgrade(self), request.clone());
+        looking.communicate_utf8_async(None, gio::Cancellable::NONE, move |said| {
+            let said = said.ok().and_then(|(said, _)| said).unwrap_or_default();
+            let found = match said.trim().is_empty() {
+                true => Err("The site took too long to answer.".to_owned()),
+                false => sites::looked(&address, &said),
+            };
+            let found = match found {
+                Ok(found) => found,
+                Err(why) => return refuse(&request, 502, "NetworkError", &why),
+            };
+            let picture = found
+                .icon
+                .as_ref()
+                .map(|icon| format!("data:image/png;base64,{}", glib::base64_encode(icon)));
+            answer(
+                &request,
+                json!({ "address": found.address, "host": site::host(&found.address),
+                    "name": found.name, "picture": picture, "also": found.also }),
+            );
+            if let Some(desk) = desk.upgrade() {
+                desk.looked.replace(Some(found));
+            }
+        });
+    }
+
+    /// Asks the person's shell whether it finds the program a command
+    /// starts, and answers with what the look found when it does, or when
+    /// there is no telling. The shell runs as it does in a terminal the
+    /// person opens: in a service of its own, with their own settings.
+    fn find_command(found: commands::Looked, request: &URISchemeRequest) {
+        let Some(program) = found.program.clone() else {
+            return answer(request, found.said());
+        };
+        let shell = std::env::var("SHELL").ok();
+        let shell = shell.filter(|shell| Path::new(shell).is_absolute());
+        let shell = shell.unwrap_or_else(|| "/bin/sh".into());
+        let asks = commands::asks(&program);
+        let command = [
+            "systemd-run",
+            "--user",
+            "--wait",
+            "--pipe",
+            "--collect",
+            "--quiet",
+            "--expand-environment=no",
+            "--property=RuntimeMaxSec=10",
+            "--",
+            &shell,
+            "-i",
+            "-c",
+            &asks,
+        ]
+        .map(std::ffi::OsStr::new);
+        let flags = gio::SubprocessFlags::STDOUT_PIPE | gio::SubprocessFlags::STDERR_SILENCE;
+        let Ok(asking) = gio::Subprocess::newv(&command, flags) else {
+            return answer(request, found.said());
+        };
+        let request = request.clone();
+        asking.communicate_utf8_async(None, gio::Cancellable::NONE, move |said| {
+            let said = said.ok().and_then(|(said, _)| said).unwrap_or_default();
+            match commands::answered(&said) {
+                Some(false) => {
+                    let name = command::bare(&program);
+                    let message = format!(
+                        "Your shell did not find {name}. Install it first, or check the spelling."
+                    );
+                    refuse(&request, 404, "NotFoundError", &message);
+                }
+                _ => answer(&request, found.said()),
+            }
+        });
+    }
+
     /// Opens what the launcher or another app names: a program, an app's
     /// tile, or, for an app that shows nowhere but in the bar, the card
     /// under its item.
@@ -1920,7 +2500,8 @@ impl Desk {
         if app.ends_with(programs::ENDING) {
             return Self::run_program(app);
         }
-        let card = valid(app) && access::manifest(&self.apps().join(app)).opens() == Some("popup");
+        let root = self.apps().root(app);
+        let card = root.is_some_and(|root| access::manifest(&root).opens() == Some("popup"));
         if !card {
             return self.start(app, &[]);
         }
@@ -2017,7 +2598,7 @@ impl Desk {
     fn warn(&self, kind: &'static str, manifest: &access::Manifest) {
         let words = access::wording(kind, manifest).unwrap_or_else(|| kind.to_owned());
         let listed = manifest.access.iter().any(|listed| listed == kind);
-        let (why, remedy) = match (listed, kind == access::MANAGE) {
+        let (why, remedy) = match (listed, access::kept_to(kind).is_some()) {
             (false, _) => ("which it never asked for. The desktop stopped it.", None),
             (true, true) => ("which only the desktop's own apps may do.", None),
             (true, false) => ("which you have turned off.", Some(Remedy::Review)),
@@ -2082,6 +2663,9 @@ impl Desk {
 
     /// Whether the person still has to answer. Puts the card up if it is not.
     fn undecided(self: &Rc<Self>, kind: &'static str) -> bool {
+        if self.backend.get().is_some() {
+            return false;
+        }
         if self.store.state(&self.id, kind) != State::Ask {
             return false;
         }
@@ -2217,6 +2801,45 @@ impl Desk {
     }
 
     fn call(self: &Rc<Self>, name: &str, request: &URISchemeRequest) {
+        if self.backend.get().is_some()
+            && self.store.state(&self.id, access::BACKEND) != State::Allowed
+        {
+            return refuse(
+                request,
+                403,
+                "NotAllowedError",
+                "Background execution is off.",
+            );
+        }
+        // With no window, nobody sees who is asking. A script there gets
+        // only what `access::UNSEEN` names, whatever the app was allowed.
+        if self.backend.get().is_some()
+            && let Some(kind) = kept_from_unseen(name)
+        {
+            let manifest = access::manifest(&self.root);
+            let words = access::wording(kind, &manifest).unwrap_or_else(|| kind.to_owned());
+            let text = format!(
+                "{} tried to {words} while it had no window open. Only a window of the app may do that. The desktop stopped it.",
+                manifest.name
+            );
+            self.say(&format!("unseen {kind}"), &text, None);
+            return refuse(
+                request,
+                403,
+                "NotAllowedError",
+                "A background script may not use this. Call it from a window of the app.",
+            );
+        }
+        if name.strip_prefix(WATCH).unwrap_or(name) == "drawer.unread"
+            && !crate::sidebar::badge_reader(&self.root)
+        {
+            return refuse(
+                request,
+                403,
+                "NotAllowedError",
+                "Only the bar and drawer can read badges.",
+            );
+        }
         if let Some(value) = name.strip_prefix(WATCH) {
             return self.watch(value, request);
         }
@@ -2231,6 +2854,9 @@ impl Desk {
         }
         if let Some(id) = name.strip_prefix(COPIED) {
             return self.copied(id, request);
+        }
+        if name == files::OPENED || name == files::OVER || name == files::NEW {
+            return self.opened(name, request);
         }
         let Some(kind) = needs(name) else {
             let message = format!("The desktop has no call named {name}.");
@@ -2284,6 +2910,32 @@ impl Desk {
     /// Answers with a stream that stays open: the value now, then one line
     /// for each change.
     fn open(self: &Rc<Self>, part: &'static Part, request: &URISchemeRequest) {
+        if part.name == "events" && self.events.borrow().is_none() {
+            let weak = Rc::downgrade(self);
+            let listener = crate::appdata::Listener::listen(&self.id, move |data| {
+                let Some(desk) = weak.upgrade() else { return };
+                if desk.store.state(&desk.id, access::BACKEND) != State::Allowed {
+                    return;
+                }
+                let line = format!("{}\n", json!({"value":data}));
+                desk.watching.borrow_mut().retain_mut(|w| {
+                    if w.part.name != "events" || w.paused {
+                        return true;
+                    }
+                    w.last.clear();
+                    !w.gone() && w.send(&line)
+                });
+            });
+            let Ok(listener) = listener else {
+                return refuse(
+                    request,
+                    500,
+                    "NotReadableError",
+                    "Cannot listen for app events.",
+                );
+            };
+            self.events.replace(Some(listener));
+        }
         let link = UnixStream::pair().and_then(|(out, page)| {
             // A page that stops reading must never hold the desktop up.
             out.set_nonblocking(true)?;
@@ -2308,6 +2960,10 @@ impl Desk {
             last: String::new(),
             paused: false,
         };
+        if part.name == "events" {
+            self.watching.borrow_mut().push(watch);
+            return;
+        }
         if part.name != "system.stats" {
             self.watching.borrow_mut().push(watch);
             // The compositor says when workspaces change. One line to it serves every watcher.
@@ -2350,8 +3006,11 @@ impl Desk {
                 });
                 self.linking.replace(Some(linking));
             }
-            if part.name == "notifications" {
-                self.note();
+            if part.name == "drawer.unread" && self.id == "bar" {
+                self.note(false);
+            }
+            if matches!(part.name, "notifications" | "notifications.history") {
+                self.note(part.name == "notifications");
             }
             if part.name == "awake" {
                 self.rest();
@@ -2392,7 +3051,7 @@ impl Desk {
                 Some(stats(load))
             }
             "access.list" => {
-                let apps = self.root.parent().unwrap_or(&self.root);
+                let apps = self.apps();
                 Some(access::list(&self.store, apps))
             }
             "workspaces" => hyprland::workspaces(),
@@ -2407,6 +3066,8 @@ impl Desk {
             "wifi" => self.linked.borrow().clone(),
             "displays" => self.screens.borrow().as_ref()?.value(),
             "notifications" => notes::dir().map(|dir| notes::list(&dir)),
+            "notifications.history" => notes::dir().map(|dir| notes::history(&dir)),
+            "drawer.unread" => Some(crate::sidebar::unread(&self.id, &self.store, self.apps())),
             "clips" => clips::dir().map(|dir| clips::list(&dir, &format!("/desktop/{COPIED}"))),
             "packages.progress" => Some(self.pace.borrow().clone()),
             "bar.items" => items::dir()
@@ -2542,8 +3203,18 @@ impl Desk {
     /// person about the first one they do not.
     pub fn settle(self: &Rc<Self>) {
         let manifest = access::manifest(&self.root);
+        // The drawer's only handle lives in the bar. Release its strip
+        // if that handle disappears while the drawer is open.
+        if manifest.surface == Surface::Drawer
+            && (!items::permitted(&self.store, self.apps(), &self.id)
+                || self.store.state("bar", "bar.items") == State::Denied)
+            && let Some(close) = self.closing.borrow().as_ref()
+        {
+            close();
+        }
         let mut held = self.recheck(&manifest);
         self.publish("access.list");
+        self.publish("drawer.unread");
         // An item shows in the bar from the moment the person allows it.
         if self.itemizing.borrow().is_some() {
             self.publish("bar.items");
@@ -2556,6 +3227,20 @@ impl Desk {
                     refuse(&request, 403, "NotAllowedError", &why);
                     self.warn(kind, &manifest);
                 }
+                Verdict::Ask(_) if self.backend.get().is_some() => {
+                    refuse(
+                        &request,
+                        403,
+                        "NotAllowedError",
+                        "Approve this access in the app first.",
+                    );
+                    let words = access::wording(kind, &manifest).unwrap_or_else(|| kind.to_owned());
+                    let text = format!(
+                        "{} needs your answer before it can {words} in the background. Give it in System, under Access.",
+                        manifest.name
+                    );
+                    self.say(&format!("unanswered {kind}"), &text, None);
+                }
                 Verdict::Ask(_) => {
                     held = true;
                     self.waiting.borrow_mut().push((kind, name, input, request));
@@ -2564,16 +3249,38 @@ impl Desk {
         }
         // One card covers everything still unanswered, not one question each.
         let review = self.reviewing.get();
+        // The drawer's existing button is already visible. Asking for
+        // history alone need not also grant the page control of that button.
+        let default_item = manifest.surface == Surface::Drawer
+            && !review
+            && !self
+                .waiting
+                .borrow()
+                .iter()
+                .any(|(kind, ..)| *kind == access::ITEM)
+            && !self
+                .watching
+                .borrow()
+                .iter()
+                .any(|w| w.paused && w.part.access == Some(access::ITEM))
+            && items::permitted(&self.store, self.apps(), &self.id);
         let lines: Vec<Line> = access::asked(&self.store, &self.id, &manifest)
             .into_iter()
-            .filter(|(_, _, state)| review || *state == State::Ask)
+            .filter(|(kind, _, state)| {
+                (review || *state == State::Ask) && !(default_item && *kind == access::ITEM)
+            })
             .map(|(kind, words, state)| Line {
                 kind,
                 words,
                 on: state != State::Denied,
             })
             .collect();
-        let lines = match review || held || self.wanted.get() {
+        // A shipped popup such as Calendar may only declare the item the
+        // bar already draws. Opening it needs no second prompt. A real
+        // bar.set or bar.pressed call still waits for an explicit answer.
+        let item_only = manifest.access == [access::ITEM]
+            && items::permitted(&self.store, self.apps(), &self.id);
+        let lines = match review || held || (self.wanted.get() && !item_only) {
             true => lines,
             false => Vec::new(),
         };
@@ -2603,9 +3310,12 @@ impl Desk {
             refuse(&request, 403, "NotAllowedError", message);
         }
         self.watching.take();
+        self.events.take();
         self.screens.take();
         self.warned.take();
-        self.wanted.set(true);
+        // The Assistant answers questions with no access at all. It is
+        // asked about when an agent first reaches for the desktop.
+        self.wanted.set(!crate::assistant::trusted(&self.root));
         self.settle();
     }
 
@@ -2613,6 +3323,7 @@ impl Desk {
     /// it waited for and watched, its line to the internet, and whoever
     /// listened for its questions.
     pub fn end(&self) {
+        self.events.take();
         for (_, _, _, request) in self.waiting.take() {
             refuse(
                 &request,
@@ -2632,6 +3343,9 @@ impl Desk {
         // A scale or rate nobody kept goes back with the page that set it.
         self.screens.take();
         self.noting.take();
+        if let Some(owner) = self.notification_bus.take() {
+            gio::bus_unown_name(owner);
+        }
         self.pacing.take();
         self.itemizing.take();
         self.clipping.take();
@@ -2657,14 +3371,17 @@ impl Desk {
         self.wanted.set(false);
         let asking = self.asking.borrow().clone();
         // Leaving a review changes nothing.
-        let mut failed = false;
-        for kind in asking.iter().filter(|_| !(review && on.is_none())) {
-            let state = match on.is_some_and(|on| on.contains(kind)) {
-                true => State::Allowed,
-                false => State::Denied,
-            };
-            failed |= self.store.set(&self.id, kind, state).is_err();
-        }
+        let choices = asking
+            .iter()
+            .filter(|_| !(review && on.is_none()))
+            .map(|kind| {
+                let state = match on.is_some_and(|on| on.contains(kind)) {
+                    true => State::Allowed,
+                    false => State::Denied,
+                };
+                (*kind, state)
+            });
+        let failed = self.store.set_all(&self.id, choices).is_err();
         if failed {
             // Without a saved answer nothing is allowed.
             eprintln!("Could not save the person's answer.");
@@ -2683,12 +3400,80 @@ impl Desk {
         }
         match name {
             "system.stats" => self.stats(request),
+            "storage.get" | "storage.set" | "storage.remove" => {
+                let Some(dir) = crate::appdata::folder(&self.id) else {
+                    return refuse(request, 500, "NotReadableError", "No app storage folder.");
+                };
+                if self.storing.get() >= PATIENCE {
+                    return refuse(
+                        request,
+                        429,
+                        "QuotaExceededError",
+                        "Too many storage requests in flight.",
+                    );
+                }
+                self.storing.set(self.storing.get() + 1);
+                let (desk, name, input, request) = (
+                    self.clone(),
+                    name.to_owned(),
+                    input.clone(),
+                    request.clone(),
+                );
+                glib::spawn_future_local(async move {
+                    let result =
+                        gio::spawn_blocking(move || crate::appdata::store(&dir, &name, &input))
+                            .await;
+                    desk.storing.set(desk.storing.get() - 1);
+                    let request = &request;
+                    if desk.store.state(&desk.id, access::STORAGE) != State::Allowed {
+                        return refuse(
+                            request,
+                            403,
+                            "NotAllowedError",
+                            "Storage access was revoked.",
+                        );
+                    }
+                    match result
+                        .unwrap_or_else(|_| Err(std::io::Error::other("Storage task failed")))
+                    {
+                        Ok(value) => answer(request, value),
+                        Err(e) if e.kind() == ErrorKind::InvalidInput => refuse(
+                            request,
+                            400,
+                            "TypeError",
+                            "Expected a valid key and a JSON value up to 60 KiB.",
+                        ),
+                        Err(e) if e.kind() == ErrorKind::StorageFull => refuse(
+                            request,
+                            413,
+                            "QuotaExceededError",
+                            "This app has reached its storage limit.",
+                        ),
+                        Err(_) => refuse(
+                            request,
+                            500,
+                            "NotReadableError",
+                            "App storage is unavailable.",
+                        ),
+                    }
+                });
+            }
+            "events.emit" => match crate::appdata::emit(&self.id, input) {
+                Ok(()) => answer(request, Value::Null),
+                Err(_) => refuse(
+                    request,
+                    400,
+                    "TypeError",
+                    "Expected an event name and a JSON message up to 16 KiB.",
+                ),
+            },
             "desktop.describe" => {
                 let describe = |part: &Part| {
                     json!({
                         "name": part.name,
                         "kind": if part.value { "value" } else { "call" },
                         "access": part.access,
+                        "background": part.access.is_none_or(access::unseen),
                         "about": part.about.split_whitespace().collect::<Vec<_>>().join(" "),
                     })
                 };
@@ -2707,11 +3492,11 @@ impl Desk {
                 answer(request, json!({ "state": state.name() }));
             }
             "access.list" => {
-                let apps = self.root.parent().unwrap_or(&self.root);
+                let apps = self.apps();
                 answer(request, access::list(&self.store, apps));
             }
             "apps.list" => {
-                let apps = self.root.parent().unwrap_or(&self.root);
+                let apps = self.apps();
                 let mut all = access::apps(apps);
                 let found = Rc::new(programs::installed());
                 let files: Vec<PathBuf> =
@@ -2911,6 +3696,7 @@ impl Desk {
                     items::press(&self.store, self.apps(), &background, key, menu)
                 };
                 let done = match press {
+                    Some((app, items::Press::Drawer)) => self.start(&app, &[]),
                     Some((app, items::Press::Card(page, about))) => {
                         self.popup(&app, page, at, &about)
                     }
@@ -2931,6 +3717,125 @@ impl Desk {
                 Some(Ok(())) => answer(request, json!({})),
                 Some(Err(why)) => refuse(request, 404, "NotFoundError", why),
                 None => refuse(request, 400, "TypeError", "Expected an app."),
+            },
+            // Only the Websites app that came with the desktop reaches these:
+            // one a person installed under that name, on a desktop that has
+            // none of its own, is not it.
+            "sites.list" | "sites.look" | "sites.add" | "sites.remove" | "sites.open"
+                if !self.apps().ours(&self.id) =>
+            {
+                let message = "Only the desktop's own Websites app makes an app of a website.";
+                refuse(request, 403, "NotAllowedError", message);
+            }
+            "sites.list" => answer(request, sites::list(self.apps())),
+            "sites.look" => match input["address"].as_str().and_then(sites::typed) {
+                Some(address) => self.look_up(address, request),
+                None => {
+                    let message = "That is not an address of the web. One looks like example.com.";
+                    refuse(request, 400, "TypeError", message);
+                }
+            },
+            "sites.add" => {
+                let address = input["address"].as_str().and_then(sites::typed);
+                let name = input["name"].as_str().and_then(sites::called);
+                let (Some(address), Some(name)) = (address, name) else {
+                    let message = "Expected the address of a website and a name for it.";
+                    return refuse(request, 400, "TypeError", message);
+                };
+                // The picture and the hosts are what the desktop itself
+                // found at this address. A page hands over neither.
+                let looked = self.looked.borrow();
+                let looked = looked.as_ref().filter(|looked| looked.address == address);
+                let site = site::Site {
+                    also: looked.map(|looked| looked.also.clone()).unwrap_or_default(),
+                    address,
+                };
+                let icon = looked.and_then(|looked| looked.icon.as_deref());
+                match sites::add(self.apps(), &name, &site, icon) {
+                    Ok(app) => answer(request, json!({ "app": app })),
+                    Err(why) => refuse(request, 409, "InvalidStateError", &why),
+                }
+            }
+            "sites.remove" => {
+                let app = input["app"].as_str().unwrap_or_default();
+                match sites::remove(self.apps(), app) {
+                    Ok(name) => answer(request, json!({ "name": name })),
+                    Err(why) => refuse(request, 404, "NotFoundError", &why),
+                }
+            }
+            "sites.open" => {
+                let app = input["app"].as_str().unwrap_or_default();
+                let opened = match sites::made(self.apps(), app) {
+                    true => self.start(app, &[]),
+                    false => Err("No website of yours is an app under that name."),
+                };
+                match opened {
+                    Ok(()) => answer(request, json!({})),
+                    Err(why) => refuse(request, 404, "NotFoundError", why),
+                }
+            }
+            // The same for the Commands app that came with the desktop.
+            "commands.list" | "commands.look" | "commands.add" | "commands.remove"
+            | "commands.open"
+                if !self.apps().ours(&self.id) =>
+            {
+                let message = "Only the desktop's own Commands app makes an app of a command.";
+                refuse(request, 403, "NotAllowedError", message);
+            }
+            "commands.list" => answer(request, commands::list(self.apps())),
+            "commands.look" => match input["command"].as_str().and_then(command::line) {
+                Some(command) => Self::find_command(commands::look(&command), request),
+                None => {
+                    let message = "That is not a command. One is a line such as btop.";
+                    refuse(request, 400, "TypeError", message);
+                }
+            },
+            "commands.add" => {
+                let command = input["command"].as_str().and_then(command::line);
+                let name = input["name"].as_str().and_then(made::called);
+                let (Some(command), Some(name)) = (command, name) else {
+                    let message = "Expected a command and a name for it.";
+                    return refuse(request, 400, "TypeError", message);
+                };
+                // The picture is what the desktop itself finds for the
+                // command. A page hands over none.
+                match commands::add(self.apps(), &name, &commands::look(&command)) {
+                    Ok(app) => answer(request, json!({ "app": app })),
+                    Err(why) => refuse(request, 409, "InvalidStateError", &why),
+                }
+            }
+            "commands.remove" => {
+                let app = input["app"].as_str().unwrap_or_default();
+                match commands::remove(self.apps(), app) {
+                    Ok(name) => answer(request, json!({ "name": name })),
+                    Err(why) => refuse(request, 404, "NotFoundError", &why),
+                }
+            }
+            "commands.open" => {
+                let app = input["app"].as_str().unwrap_or_default();
+                let opened = match commands::made(self.apps(), app) {
+                    true => self.start(app, &[]),
+                    false => Err("No command of yours is an app under that name."),
+                };
+                match opened {
+                    Ok(()) => answer(request, json!({})),
+                    Err(why) => refuse(request, 404, "NotFoundError", why),
+                }
+            }
+            "files.opened" => match (files::handed(), files::trouble()) {
+                (Some(file), _) if self.apps().ours(&self.id) => answer(request, file.said()),
+                (None, Some(why)) => refuse(request, 404, "NotReadableError", &why),
+                _ => answer(request, Value::Null),
+            },
+            "files.pick" => self.pick(None, request),
+            "files.place" => match input["name"].as_str().and_then(files::named) {
+                Some(name) => self.pick(Some(name), request),
+                None => refuse(
+                    request,
+                    400,
+                    "TypeError",
+                    "Expected a name, with no folder.",
+                ),
             },
             "launcher.show" => match self.start(LAUNCHER, &[]) {
                 Ok(()) => answer(request, json!({})),
@@ -3331,10 +4236,53 @@ impl Desk {
                     }
                 }
             }
-            "notifications" => match notes::dir() {
-                Some(dir) => answer(request, notes::list(&dir)),
-                None => answer(request, json!([])),
-            },
+            "notifications" | "notifications.history" | "drawer.unread" => {
+                answer(request, self.value(name).unwrap_or_else(|| json!([])));
+            }
+            "notifications.expire" | "notifications.update" => {
+                let (action, ids) = if name == "notifications.expire" {
+                    (
+                        notes::Change::Expire,
+                        input["id"].as_str().map(|id| vec![id]),
+                    )
+                } else {
+                    let action = match input["action"].as_str() {
+                        Some("read") => notes::Change::Read,
+                        Some("unread") => notes::Change::Unread,
+                        Some("clear") => notes::Change::Clear,
+                        _ => {
+                            return refuse(
+                                request,
+                                400,
+                                "TypeError",
+                                "Expected read, unread or clear.",
+                            );
+                        }
+                    };
+                    let ids = input["ids"]
+                        .as_array()
+                        .and_then(|ids| ids.iter().map(Value::as_str).collect());
+                    (action, ids)
+                };
+                let Some(ids) = ids else {
+                    return refuse(request, 400, "TypeError", "Expected notification ids.");
+                };
+                let result = notes::dir()
+                    .ok_or(std::io::ErrorKind::NotFound.into())
+                    .and_then(|dir| notes::change(&dir, &ids, action));
+                match result {
+                    Ok(()) => answer(request, json!({})),
+                    Err(e) if e.kind() == std::io::ErrorKind::InvalidInput => {
+                        refuse(request, 400, "TypeError", "Invalid notification ids.")
+                    }
+                    Err(_) => refuse(
+                        request,
+                        500,
+                        "NotReadableError",
+                        "Could not update notifications.",
+                    ),
+                }
+            }
             "notifications.dismiss" => {
                 let gone = notes::dir()
                     .zip(input["id"].as_str())
@@ -3348,6 +4296,34 @@ impl Desk {
                         "No notification has that id.",
                     ),
                 }
+            }
+            "packages.lookup" => {
+                let names = input["names"]
+                    .as_array()
+                    .filter(|names| names.len() <= RESULTS)
+                    .and_then(|names| {
+                        names
+                            .iter()
+                            .map(|name| {
+                                name.as_str()
+                                    .filter(|name| packages::named(name))
+                                    .map(str::to_owned)
+                            })
+                            .collect::<Option<Vec<_>>>()
+                    });
+                let Some(names) = names else {
+                    return refuse(
+                        request,
+                        400,
+                        "TypeError",
+                        "Expected at most 40 package names.",
+                    );
+                };
+                let request = request.clone();
+                self.software(move |catalog| match catalog {
+                    Some(catalog) => answer(&request, catalog.lookup(&names)),
+                    None => refuse(&request, 500, "NotReadableError", UNREAD),
+                });
             }
             "packages.search" | "packages.installed" => {
                 let query = input["query"].as_str().map(str::to_owned);
@@ -3392,6 +4368,12 @@ impl Desk {
                     }
                     _ => refuse(request, 400, "TypeError", "Expected a package."),
                 }
+            }
+            "window.unsaved" => {
+                self.unsaved.set(input["unsaved"] == true);
+                // Any word from the page means it may be asked again.
+                self.told_leaving.set(false);
+                answer(request, json!({}));
             }
             "window.close" => {
                 answer(request, json!({}));
@@ -3499,6 +4481,11 @@ fn blank(policy: Option<&str>) -> Blank {
                 .and_then(|_| request.path());
             // The desktop's own paths come first, so an app's files cannot stand in for them.
             match path.as_deref() {
+                Some("/desktop/backend.html") if bound.desk.backend.get().is_some() => {
+                    let script = bound.desk.backend.get().unwrap();
+                    let html = format!(r#"<!doctype html><meta charset="utf-8"><script type="module" src="/{script}"></script>"#);
+                    return file(request,"text/html",&bound.policy,html.into_bytes());
+                }
                 Some("/desktop.js") => {
                     return send(request, 200, "text/javascript", MODULE.into());
                 }
@@ -3524,6 +4511,10 @@ fn blank(policy: Option<&str>) -> Blank {
                 Some(path) if path == "/desktop.css" || path.starts_with("/desktop.css?") => {
                     let all = format!("{}\n{}\n{}\n", look::BASE, dressed(), bound.look);
                     return send(request, 200, "text/css", all.into());
+                }
+                Some("/colibrium.png") => {
+                    let logo = include_bytes!("../apps/bar/logo.png");
+                    return send(request, 200, "image/png", logo.as_slice().into());
                 }
                 Some("/geist.woff2") => return send(request, 200, "font/woff2", TYPE.into()),
                 Some("/geist-mono.woff2") => {
@@ -3566,6 +4557,21 @@ fn blank(policy: Option<&str>) -> Blank {
             }
         }
     });
+    if std::env::var_os(CONSOLE).is_some() {
+        content.register_script_message_handler("said", None);
+        content.add_script(&UserScript::new(
+            SAID,
+            UserContentInjectedFrames::TopFrame,
+            UserScriptInjectionTime::Start,
+            &[],
+            &[],
+        ));
+        content.connect_script_message_received(Some("said"), |_, said| {
+            let said = said.to_str();
+            let most = (0..=SAID_MOST.min(said.len())).rfind(|&at| said.is_char_boundary(at));
+            eprintln!("page {}", &said[..most.unwrap_or(0)]);
+        });
+    }
     let view = WebView::builder()
         .web_context(&context)
         .network_session(&session)
@@ -3580,6 +4586,9 @@ fn blank(policy: Option<&str>) -> Blank {
         let bound = bound.clone();
         // Until an app is bound, only the empty page loads.
         move |uri| match bound.get() {
+            Some(bound) if bound.desk.backend.get().is_some() => {
+                uri == format!("{}desktop/backend.html", bound.origin)
+            }
             Some(bound) => uri.starts_with(&bound.origin),
             None => uri == EMPTY,
         }
@@ -3687,19 +4696,28 @@ impl Blank {
             home: desk.root.clone(),
             origin: address(&desk.id),
             look,
-            policy: policy(&sites),
+            policy: policy_of(desk),
         };
         if self.bound.set(bound).is_err() {
             unreachable!("a view is bound once");
         }
-        follow_look(&self.view);
+        if desk.backend.get().is_none() {
+            follow_look(&self.view);
+        }
         self.view
     }
 }
 
 /// A web view for one app, built when it is asked for.
 pub fn view(desk: &Rc<Desk>) -> WebView {
-    blank(Some(&policy(&access::manifest(&desk.root).sites))).bind(desk)
+    blank(Some(&policy_of(desk))).bind(desk)
+}
+
+pub(crate) fn backend_view(desk: &Rc<Desk>, script: &str) -> WebView {
+    desk.backend
+        .set(script.to_owned())
+        .expect("one entry per backend");
+    view(desk)
 }
 
 #[cfg(test)]
@@ -3711,6 +4729,16 @@ mod tests {
             .join("apps/system")
             .canonicalize()
             .unwrap()
+    }
+
+    #[test]
+    fn styles_made_by_a_script_are_the_only_thing_the_word_loosens() {
+        assert_eq!(policy(&[], false), POLICY);
+        let loose = policy(&[], true);
+        assert!(loose.contains("; style-src 'self' 'unsafe-inline'; "));
+        assert!(loose.contains("; script-src 'self'; "));
+        assert_eq!(loose.matches("unsafe").count(), 1);
+        assert_eq!(loose.replace(" 'unsafe-inline'", ""), POLICY);
     }
 
     #[test]
@@ -3741,10 +4769,70 @@ mod tests {
     }
 
     #[test]
+    fn a_script_with_no_window_reaches_only_a_few_things() {
+        // Named one by one, so a new call is let through on purpose.
+        let open: Vec<&str> = PARTS
+            .iter()
+            .filter(|part| part.access.is_some_and(access::unseen))
+            .map(|part| part.name)
+            .collect();
+        assert_eq!(
+            open,
+            [
+                "storage.get",
+                "storage.set",
+                "storage.remove",
+                "events.emit",
+                "events",
+                "system.stats",
+                "notifications.send",
+                "bar.set",
+                "bar.pressed",
+            ]
+        );
+        for part in &PARTS {
+            let kept = part.access.filter(|kind| !access::unseen(kind));
+            assert_eq!(kept_from_unseen(part.name), kept, "{}", part.name);
+            let watched = format!("{WATCH}{}", part.name);
+            assert_eq!(kept_from_unseen(&watched), kept, "{watched}");
+        }
+        // What acts for the person, or reads what they do, waits for a window.
+        assert_eq!(kept_from_unseen("power.do"), Some("power"));
+        assert_eq!(kept_from_unseen("apps.open"), Some("apps.open"));
+        assert_eq!(kept_from_unseen("clips.paste"), Some(access::CLIPBOARD));
+        assert_eq!(kept_from_unseen("watch/clips"), Some(access::CLIPBOARD));
+        assert_eq!(
+            kept_from_unseen("watch/notifications"),
+            Some("notifications")
+        );
+        assert_eq!(kept_from_unseen("access.set"), Some(access::MANAGE));
+        // So do the pictures the desktop serves.
+        assert_eq!(kept_from_unseen("clip/1"), Some(access::CLIPBOARD));
+        assert_eq!(kept_from_unseen("icon/firefox"), Some(access::SOFTWARE));
+        assert_eq!(kept_from_unseen("apps/icon/steam"), Some(access::RUNNING));
+        assert_eq!(kept_from_unseen("background/1"), Some(access::BACKGROUND));
+        // What needs no access is open, and a name the desktop does not
+        // know is answered as one.
+        assert_eq!(kept_from_unseen("access.state"), None);
+        assert_eq!(kept_from_unseen("desktop.describe"), None);
+        assert_eq!(kept_from_unseen("made.up"), None);
+    }
+
+    #[test]
     fn every_call_that_reaches_the_computer_needs_access() {
         assert_eq!(needs("system.stats"), Some(Some("system.stats")));
         for call in ["access.list", "access.set"] {
             assert_eq!(needs(call), Some(Some(access::MANAGE)));
+        }
+        for call in ["list", "look", "add", "remove", "open"] {
+            let call = format!("sites.{call}");
+            assert_eq!(needs(&call), Some(Some(access::SITES)), "{call}");
+            // A script with no window makes no app of a website.
+            assert_eq!(kept_from_unseen(&call), Some(access::SITES), "{call}");
+            // Nor one of a command.
+            let call = call.replace("sites.", "commands.");
+            assert_eq!(needs(&call), Some(Some(access::COMMANDS)), "{call}");
+            assert_eq!(kept_from_unseen(&call), Some(access::COMMANDS), "{call}");
         }
         assert_eq!(needs("apps.list"), Some(Some("apps.list")));
         assert_eq!(needs("apps.open"), Some(Some("apps.open")));
@@ -3762,6 +4850,7 @@ mod tests {
         for call in ["clips", "clips.paste", "clips.forget"] {
             assert_eq!(needs(call), Some(Some("clipboard")));
         }
+        assert_eq!(needs("packages.lookup"), Some(Some(access::SOFTWARE)));
         assert_eq!(needs("packages.progress"), Some(Some("packages.change")));
         // An app sets its own item. Only the bar sees every item and opens what they lead to.
         for call in ["bar.set", "bar.pressed"] {
@@ -3775,7 +4864,14 @@ mod tests {
             needs("notifications.send"),
             Some(Some("notifications.send"))
         );
-        for call in ["notifications", "notifications.dismiss"] {
+        for call in ["notifications.history", "notifications.update"] {
+            assert_eq!(needs(call), Some(Some("notifications.history")));
+        }
+        for call in [
+            "notifications",
+            "notifications.dismiss",
+            "notifications.expire",
+        ] {
             assert_eq!(needs(call), Some(Some("notifications")));
         }
         // Hearing how loud it is is one thing to allow. Changing it is another.

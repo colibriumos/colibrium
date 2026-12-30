@@ -65,12 +65,34 @@ hl.config({
     xwayland = { force_zero_scaling = true },
     ecosystem = { no_update_news = true, no_donation_nag = true },
 })
--- Panels, popups and cards come and go with a short fade. The compositor's
--- own 0.8 seconds made each feel slow to open.
-hl.animation({ leaf = "layersIn", enabled = true, speed = 1.2, bezier = "default", style = "fade" })
-hl.animation({ leaf = "layersOut", enabled = true, speed = 1, bezier = "default", style = "fade" })
+-- Moving tiles and the drawer travel the same distance on the same
+-- curve. Keep the outgoing sheet visible until it reaches the edge.
+hl.curve("reflow", { type = "bezier", points = { {0.31, 0.1}, {0.55, 1} } })
+hl.curve("fadeAtEnd", { type = "bezier", points = { {0.75, 0}, {1, 0.05} } })
+local slide = 3.6
+local function reflow(enabled)
+    hl.animation({ leaf = "windowsMove", enabled = enabled, speed = slide, bezier = "reflow" })
+    hl.animation({ leaf = "layersIn", enabled = enabled, speed = slide, bezier = "reflow", style = "fade" })
+end
+reflow(true)
+-- A new eased move on every drag event leaves the edge behind the
+-- pointer. Follow the hand directly. These two animation settings are
+-- shared, so restore them here even if the drawer closes mid-drag.
+local resume
+function clbr_drawer_drag()
+    if resume then
+        resume:set_timeout(100)
+        return
+    end
+    reflow(false)
+    resume = hl.timer(function()
+        resume = nil
+        reflow(true)
+    end, { timeout = 100, type = "oneshot" })
+end
+hl.animation({ leaf = "layersOut", enabled = true, speed = slide, bezier = "reflow", style = "fade" })
 hl.animation({ leaf = "fadeLayersIn", enabled = true, speed = 1.2, bezier = "default" })
-hl.animation({ leaf = "fadeLayersOut", enabled = true, speed = 1, bezier = "default" })
+hl.animation({ leaf = "fadeLayersOut", enabled = true, speed = slide, bezier = "fadeAtEnd" })
 hl.on("hyprland.start", function()
     hl.exec_cmd(home .. "/start-wallpaper")
     hl.exec_cmd(home .. "/start-host")
@@ -90,6 +112,18 @@ end)
 -- That one is not blurred: with it blurred, the panel drew half its frames for a quarter of a second each time
 -- it opened.
 hl.layer_rule({ match = { namespace = "^clbr-(panel|bar|corner|sign)$" }, blur = true, ignore_alpha = 0.35 })
+-- Only wallpaper sits behind the reserved strip. Reuse its blur while
+-- the tiles resize instead of sampling the moving windows.
+hl.layer_rule({ match = { namespace = "^clbr-drawer$" }, animation = "slide right", blur = true, xray = true, ignore_alpha = 0.35 })
+-- The window a program picks a file in comes from the system: the file
+-- manager draws it, or GTK does. It is not a tile. It floats in the middle,
+-- over the program that asked, and is gone once the person chose.
+hl.window_rule({
+    match = { class = "^(com\\.thisisgm\\.flea\\.picker|xdg-desktop-portal-gtk)$" },
+    float = true,
+    center = true,
+    size = { 1100, 700 },
+})
 -- Every shortcut says which group it belongs to and what it does, as
 -- "Group: what it does". Shortcuts lists them from the compositor itself.
 -- They are bound further down, once the keys the person gave some of them
@@ -129,7 +163,7 @@ key(mod .. " + RETURN", "Desktop: Opens a terminal", hl.dsp.exec_cmd(terminal))
 key(mod .. " + L", "Desktop: Locks the screen", hl.dsp.exec_cmd(home .. "/start-lock"))
 -- The apps that come with keys. Nothing here says what an app is called:
 -- "@name" is the app, and Shortcuts shows its own name and picture.
-for _, with in ipairs({ { "COMMA", "system" }, { "M", "monitor" }, { "G", "gallery" }, { "K", "shortcuts" }, { "SHIFT + W", "weather" }, { "SHIFT + V", "clipboard" } }) do
+for _, with in ipairs({ { "COMMA", "system" }, { "M", "monitor" }, { "G", "gallery" }, { "K", "shortcuts" }, { "SHIFT + V", "clipboard" } }) do
     key(mod .. " + " .. with[1], "Apps: @" .. with[2], open(with[2]))
 end
 -- The screen dims, and the part the person drags across is kept as a picture.
@@ -176,6 +210,11 @@ local function in_terminal()
         return false
     end
     class = class:lower()
+    -- A terminal command the person made an app of is the desktop's own
+    -- window with a terminal in it. Its folder is named "cmd-" and more.
+    if class:sub(1, 22) == "dev.colibrium.app.cmd-" then
+        return true
+    end
     if known[class] == nil then
         known[class] = terminals()[class] == true
     end
@@ -229,6 +268,100 @@ for _, side in ipairs(sides) do
 end
 key(mod .. " + J", "Tiles: Turns a split the other way", hl.dsp.layout("togglesplit"))
 key(mod .. " + T", "Tiles: Lifts the window off the tiles, or puts it back", hl.dsp.window.float({ action = "toggle" }))
+
+-- Popping a window out, as Omarchy does on the same key and at the same
+-- size: it floats in the middle, above the others, and stays there on every
+-- workspace. The same key puts it back where it was. On a small screen it
+-- is made smaller, so that all of it shows.
+-- In this compositor "float" and "pin" switch back and forth whatever they
+-- are told, so what the window is now is read first.
+local pop = { width = 1300, height = 900, edge = 40 }
+-- A popped window says so itself, and what it was before: a tile, or lifted
+-- off the tiles already. The compositor keeps that with the window, so it
+-- outlasts these settings being read again.
+local tiled, lifted = "clbr-pop", "clbr-pop-lifted"
+-- Where a lifted window was, by address. This is gone when the settings are
+-- read again, and then the window stays where it is.
+local places = {}
+local function says(window, tag)
+    local tags = window.tags
+    if type(tags) == "string" then
+        tags = { tags }
+    end
+    if type(tags) ~= "table" then
+        return false
+    end
+    for _, has in pairs(tags) do
+        -- A tag a rule gave ends in a star.
+        if has == tag or has == tag .. "*" then
+            return true
+        end
+    end
+    return false
+end
+local function fits(most, screen, scale)
+    if type(screen) ~= "number" or type(scale) ~= "number" or scale <= 0 then
+        return most
+    end
+    return math.max(200, math.min(most, math.floor(screen / scale) - 2 * pop.edge))
+end
+-- The desktop's own checks call this too, since nothing can press Super for them.
+function clbr_pop()
+    local window = hl.get_active_window()
+    if not window or not window.mapped or (tonumber(window.fullscreen) or 0) > 0 then
+        return false
+    end
+    local at = "address:" .. window.address
+    local was = says(window, tiled) and tiled or says(window, lifted) and lifted
+    if was then
+        local place = places[window.address]
+        places[window.address] = nil
+        hl.dispatch(hl.dsp.window.tag({ tag = "-" .. was, window = at }))
+        if window.pinned then
+            hl.dispatch(hl.dsp.window.pin({ window = at }))
+        end
+        if not window.floating then
+            return true
+        end
+        if was == tiled then
+            hl.dispatch(hl.dsp.window.float({ action = "toggle", window = at }))
+        elseif place then
+            hl.dispatch(hl.dsp.window.resize({ x = place.size.x, y = place.size.y, window = at }))
+            hl.dispatch(hl.dsp.window.move({ x = place.at.x, y = place.at.y, window = at }))
+        end
+        return true
+    end
+    -- A window that stays on every workspace without having been popped is a
+    -- program the sidebar shows, and one on a workspace of the desktop's own
+    -- waits there for its tab. Both stay where the sidebar keeps them.
+    local workspace = window.workspace
+    if window.pinned or (workspace and workspace.special) then
+        return false
+    end
+    if window.floating then
+        if type(window.at) == "table" and type(window.size) == "table" then
+            places[window.address] = { at = window.at, size = window.size }
+        end
+        hl.dispatch(hl.dsp.window.tag({ tag = "+" .. lifted, window = at }))
+    else
+        hl.dispatch(hl.dsp.window.tag({ tag = "+" .. tiled, window = at }))
+        hl.dispatch(hl.dsp.window.float({ action = "toggle", window = at }))
+    end
+    local monitor = window.monitor or hl.get_active_monitor()
+    local width, height = pop.width, pop.height
+    if monitor then
+        width = fits(width, monitor.width, monitor.scale)
+        height = fits(height, monitor.height, monitor.scale)
+    end
+    hl.dispatch(hl.dsp.window.resize({ x = width, y = height, window = at }))
+    hl.dispatch(hl.dsp.window.center({ window = at }))
+    hl.dispatch(hl.dsp.window.pin({ window = at }))
+    hl.dispatch(hl.dsp.window.alter_zorder({ mode = "top", window = at }))
+    return true
+end
+key(mod .. " + O", "Tiles: Pops the window out to the middle, or puts it back", function()
+    clbr_pop()
+end)
 
 -- Minus and equals resize sideways. Add Shift to resize up and down.
 local minus, equals = "code:20", "code:21"

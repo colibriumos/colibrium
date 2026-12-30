@@ -7,7 +7,7 @@
   "access": ["displays", "displays.change"],
   "bar": {
     "section": "right",
-    "icon": "icon.svg",
+    "icon": "monitor",
     "text": "",
     "opens": "popup.html",
     "size": [460, 860]

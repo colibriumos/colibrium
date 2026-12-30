@@ -6,7 +6,11 @@
 <link rel="stylesheet" href="app.css">
 <main>
   <ul id="row" role="listbox" aria-label="Pictures" tabindex="0"></ul>
-  <p id="name" aria-live="polite"></p>
+  <nav class="clbr-pager" aria-label="Browse pictures" hidden>
+    <button id="previous" aria-label="Previous picture"><clbr-icon></clbr-icon></button>
+    <p id="name" aria-live="polite"></p>
+    <button id="next" aria-label="Next picture"><clbr-icon></clbr-icon></button>
+  </nav>
   <p id="note"></p>
   <div id="tint" role="group" aria-label="Accent colour" hidden></div>
   <p id="said" role="status" hidden></p>

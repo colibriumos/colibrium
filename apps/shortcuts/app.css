@@ -5,7 +5,8 @@ shortcuts-panel { display: block; }
 clbr-page, #tools { max-width: 52rem; margin-inline: auto; }
 #tools[hidden] { display: none; }
 #find { flex: 1; min-width: 0; }
-#add { flex: none; width: 2.4rem; padding: 0; font-size: 1.15rem; line-height: 1; }
+#add { display: flex; align-items: center; gap: var(--space-1); white-space: nowrap; }
+#tools { flex-wrap: wrap; }
 
 /* The keys of a shortcut, in one box. A press on it reads other keys. */
 .combo {

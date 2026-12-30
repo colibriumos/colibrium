@@ -1,0 +1,10 @@
+{
+  "name": "Assistant",
+  "icon": "sparkles",
+  "sidebar": { "opens": "sidebar.html" },
+  "access": [
+    "look", "look.change", "background", "background.change", "sound", "sound.change",
+    "displays", "displays.change", "keys", "keys.change", "apps.list", "apps.open",
+    "awake", "system.stats"
+  ]
+}

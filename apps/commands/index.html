@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Commands</title>
+<link rel="stylesheet" href="/desktop.css">
+<link rel="stylesheet" href="app.css">
+<body>
+  <clbr-app name="Commands">
+    <form slot="tools" id="tools">
+      <clbr-search>
+        <clbr-icon name="square-terminal"></clbr-icon>
+        <input id="command" type="search" placeholder="A terminal command, such as btop" aria-label="A terminal command" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" autofocus>
+      </clbr-search>
+      <button id="add" class="primary"><clbr-icon name="plus"></clbr-icon> Add command</button>
+    </form>
+    <clbr-page name="Commands">
+      <commands-panel></commands-panel>
+    </clbr-page>
+  </clbr-app>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

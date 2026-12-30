@@ -1,42 +1,92 @@
 #!/bin/sh
-# Opens an app from the desktop's apps folder in its own service, with no network of its own.
+# Opens an app in its own service, with no network of its own: one of the
+# desktop's own, or one the person installed.
 # start-app <name> opens the app. start-app <name> popup <x> opens the page its
 # item in the bar leads to, and start-app <name> refresh loads the page that
 # keeps the item fresh. Both run in the same kind of service as the app.
+# start-app <name> open <file> opens the app with a file the person opened.
+# The host decides whether the app is one that is given a file.
 set -eu
 name=${1:?expected an app name}
 part=${2:-}
 at=${3:-0}
+# A file is not a part: the app opens as it does by itself, in a service
+# named the same way.
+file=
+if [ "$part" = open ]; then
+    file=${3:?expected a file}
+    part=
+    at=0
+fi
 case $name in *[!a-z0-9-]*) exit 2 ;; esac
 case $part in "" | popup | refresh) ;; *) exit 2 ;; esac
 case $at in *[!0-9]*) exit 2 ;; esac
 here=$(cd -P -- "$(dirname -- "$0")" && pwd)
 cd "$here"
 . "$here/places"
-apps=$clbr_shared/apps
-test -f "$apps/$name/index.html"
-# A panel, bar, corner or sign that is running is shown or hidden, a popup that is
-# open is closed, and a refresh that is running is left to finish. None is
-# started twice.
-if { [ -n "$part" ] || grep -Eq '"surface": *"(panel|bar|corner|sign)"' "$apps/$name/app.json" 2>/dev/null; } &&
+# The desktop's own come first: nothing the person installs takes the name
+# of one of them.
+root=$clbr_shared/apps/$name
+[ -d "$root" ] || root=$clbr_installed/apps/$name
+# A website or a terminal command shown as an app has no page of its own:
+# its manifest names the address or the command. Whether it is one is the
+# host's to say, which reads the manifest the same way when it runs. It is
+# asked only when the word is there at all.
+made=
+if [ -z "$part" ] && grep -Eq '"(site|command)"' "$root/app.json" 2>/dev/null; then
+    case $("$here/app" --kind "$root") in site) made=site ;; command) made=command ;; esac
+fi
+if [ -n "$made" ]; then :; elif [ -z "$part" ]; then test -f "$root/index.html"; else test -f "$root/app.json"; fi
+# A running panel, bar, drawer, corner or sign is shown or hidden. An open
+# popup is closed and a running refresh is left to finish. None starts twice.
+if { [ -n "$part" ] || [ -n "$made" ] || grep -Eq '"surface": *"(panel|bar|drawer|corner|sign)"' "$root/app.json" 2>/dev/null; } &&
     busctl --user call "dev.colibrium.app.$name${part:+.$part}" \
         "/dev/colibrium/app/$(printf %s "$name" | tr - _)${part:+/$part}" \
         org.gtk.Application Activate 'a{sv}' 0 >/dev/null 2>&1; then
     exit 0
 fi
 unit=clbr-app-$name${part:+-$part}-$$
+# A website runs with the network, as a browser does, and with no helper:
+# its pages are a stranger's and get nothing of the desktop to ask with.
+if [ "$made" = site ]; then
+    exec systemd-run --user --collect -q --unit="$unit" \
+        -p NoNewPrivileges=yes \
+        -E WAYLAND_DISPLAY ${DISPLAY:+-E DISPLAY} \
+        ${__EGL_VENDOR_LIBRARY_FILENAMES:+-E __EGL_VENDOR_LIBRARY_FILENAMES} \
+        -E GDK_BACKEND=wayland -E GSK_RENDERER=gl \
+        "$here/app" "$root"
+fi
+# A command the person made an app of runs as it does in a terminal they
+# opened: with the network, and free to ask for an administrator's password.
+if [ "$made" = command ]; then
+    exec systemd-run --user --collect -q --unit="$unit" \
+        -E WAYLAND_DISPLAY ${DISPLAY:+-E DISPLAY} \
+        ${__EGL_VENDOR_LIBRARY_FILENAMES:+-E __EGL_VENDOR_LIBRARY_FILENAMES} \
+        -E GDK_BACKEND=wayland -E GSK_RENDERER=gl \
+        "$here/app" "$root"
+fi
 net=${XDG_RUNTIME_DIR:?}/clbr-net-$name-$$
 # The app's own network is empty. It holds only the host's link to the helper below.
-systemd-run --user --collect -q --unit="$unit" \
+# A file's name is passed as it is: a "$" in it is not a setting to fill in.
+# The service is described without it, so the log does not keep the name.
+systemd-run --user --collect -q --unit="$unit" ${file:+--expand-environment=no} \
+    ${file:+--description="$name with a file the person opened"} \
     -p NoNewPrivileges=yes -p "RestrictAddressFamilies=AF_UNIX AF_NETLINK AF_INET" -p PrivateNetwork=yes \
     -E WAYLAND_DISPLAY ${DISPLAY:+-E DISPLAY} ${__EGL_VENDOR_LIBRARY_FILENAMES:+-E __EGL_VENDOR_LIBRARY_FILENAMES} \
     -E GDK_BACKEND=wayland -E GSK_RENDERER=gl -E "CLBR_NET=$net" \
     ${CLBR_WIFI_DEVICE:+-E CLBR_WIFI_DEVICE} ${CLBR_BLUETOOTH_ADAPTER:+-E CLBR_BLUETOOTH_ADAPTER} \
-    "$here/app" "$apps/$name" ${part:+"$part" "$at"}
+    ${CLBR_CONSOLE:+-E CLBR_CONSOLE} \
+    "$here/app" "$root" ${part:+"$part" "$at"} ${file:+open "$file"}
 # An app that lists sites gets a helper outside its sandbox to connect for it.
 # The helper stops with the app.
-grep -q '"network"' "$apps/$name/app.json" 2>/dev/null || exit 0
+if [ "$root" = "$clbr_shared/apps/drawer" ]; then
+    # As for the popup host, Rust identifies each page to the helper.
+    set -- --all "$clbr_shared/apps"
+else
+    grep -q '"network"' "$root/app.json" 2>/dev/null || exit 0
+    set -- "$root"
+fi
 exec systemd-run --user --collect -q --unit="clbr-net-$name${part:+-$part}-$$" \
     -p NoNewPrivileges=yes -p "BindsTo=$unit.service" -p "After=$unit.service" \
     -p "ExecStopPost=/usr/bin/rm -f $net" \
-    "$here/net" "$apps/$name" "$net" "$unit.service"
+    "$here/net" "$@" "$net" "$unit.service"

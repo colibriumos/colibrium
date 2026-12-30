@@ -46,13 +46,11 @@ package:
 web-check:
 	node --check web/sky.js
 	node --check src/kit.js
+	node tests/relook.test.cjs
 	node --check apps/system/app.js
 	node --check apps/monitor/app.js
 	node --check apps/gallery/app.js
 	node --check apps/software/app.js
-	node --check apps/weather/app.js
-	node --check apps/weather/weather.js
-	node --check apps/weather/refresh.js
 	node --check apps/background/app.js
 	node --check apps/theme/app.js
 	node --check apps/launcher/app.js
@@ -61,6 +59,14 @@ web-check:
 	node --check apps/launcher/ring.js
 	node apps/launcher/ring.test.js
 	node --check apps/bar/app.js
+	node --check apps/calendar/app.js
+	node --check apps/drawer/app.js
+	node --check apps/assistant/sidebar.js
+	node --check apps/assistant/tools.js
+	node apps/assistant/tools.test.js
+	sh -n scripts/assistant-guide
+	python3 -B tests/assistant_test.py
+	node apps/calendar/dates.test.js
 	node --check apps/notifications/app.js
 	node --check apps/sound/app.js
 	node --check apps/sound/popup.js
@@ -82,7 +88,17 @@ web-check:
 	node --check apps/wifi/app.js
 	node --check apps/wifi/refresh.js
 	node apps/wifi/wifi.test.js
+	node --check apps/websites/app.js
+	node --check apps/preview/app.js
+	node --check apps/preview/zoom.js
+	node apps/preview/zoom.test.js
+	node --check apps/editor/app.js
+	node --check apps/editor/names.js
+	node --check apps/editor/look.js
+	node --check apps/editor/json.js
+	node apps/editor/editor.test.js
 	node --check src/desktop.js
+	node tests/backend.test.mjs
 	node --check lockscreen/lock.js
 	node --check benchmark/panel.js
 	node --check benchmark/timing.js
@@ -93,6 +109,7 @@ web-check:
 	bash -n scripts/local
 	sh -n tools/publish
 	sh -n scripts/start-app
+	sh -n scripts/open-file
 	sh -n scripts/start-host
 	sh -n scripts/start-agent
 	sh -n scripts/start-lock
@@ -115,7 +132,7 @@ web-check:
 # Optional on a trusted Arch target with the same architecture and ABI.
 web-libs:
 	mkdir -p target/webkit
-	ssh "$(HOST)" 'cd / && tar czf - usr/lib/lib{javascriptcoregtk,webkitgtk}-6.0.so* usr/lib/pkgconfig/{javascriptcoregtk,webkitgtk}-6.0.pc' | tar xzf - -C target/webkit
+	ssh "$(HOST)" 'cd / && tar czf - usr/lib/lib{javascriptcoregtk,webkitgtk}-6.0.so* usr/lib/pkgconfig/{javascriptcoregtk,webkitgtk}-6.0.pc usr/lib/libvte-2.91-gtk4.so* usr/lib/pkgconfig/vte-2.91-gtk4.pc' | tar xzf - -C target/webkit
 	sed -i 's|^libdir=.*|libdir=$(CURDIR)/target/webkit/usr/lib|' target/webkit/usr/lib/pkgconfig/*.pc
 
 .PHONY: benchmark

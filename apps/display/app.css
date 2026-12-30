@@ -1,29 +1,31 @@
 /* One monitor at a time: what it is, then each thing that can be set, in
    the order a person reaches for them. */
 main > * { max-width: 30rem; }
-#which { margin-bottom: 1.4rem; }
-#title { margin: 0; font-size: 1.1rem; line-height: 1.25; }
-#facts { margin: .2rem 0 0; color: var(--quiet); font-size: .8rem; font-variant-numeric: tabular-nums; }
-
-main > section { margin-bottom: 1.25rem; }
-main > section > p { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; margin: 0 0 .4rem; max-width: none; }
-main > section > p :is(label, span) { font-size: .86rem; color: var(--quiet); }
-main > section > p small { color: var(--quiet); font-size: .8rem; }
-main > section output { font: 500 .86rem/1 var(--figures); font-variant-numeric: tabular-nums; }
+main.clbr-popup { --panel-width: 24.5rem; }
+body > main:not(.clbr-popup) > * { margin-inline: auto; }
+#title { overflow-wrap: anywhere; }
+#facts { font-variant-numeric: tabular-nums; }
+main > section { padding: var(--space-3) var(--space-2); }
+main > section + section:not([hidden]) { border-top: 1px solid var(--line); }
+main > section > p { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-2); margin: 0 0 var(--space-2); max-width: none; }
+main > section > p :is(label, span) { display: inline; color: var(--ink); font-size: var(--text-body); }
+main > section clbr-icon { color: var(--quiet); margin-inline-end: var(--space-1); }
+main > section output { font: var(--strong) var(--text-caption)/1 var(--figures); color: var(--glint); }
 main > section input[type="range"] { display: block; width: 100%; }
-main > section input[type="range"]:disabled { opacity: .45; }
-#fixed { display: block; margin-top: .3rem; color: var(--quiet); font-size: .85rem; }
+main > section input[type="range"]:disabled { opacity: var(--disabled); }
+#fixed { display: block; color: var(--quiet); font-size: var(--text-caption); }
 /* Choices of one width each. Up to five share a row, and more are split
    evenly over two, so a second row lines up under the first. */
 main > section .choice { display: grid; grid-template-columns: repeat(var(--across, 4), 1fr); }
-main > section .choice button { padding-inline: .3rem; font-variant-numeric: tabular-nums; }
+main > section .choice button { padding: var(--space-2) var(--space-1); font-size: var(--text-caption); font-variant-numeric: tabular-nums; }
+main > section .choice button[aria-pressed="true"] { color: var(--on-accent); background: var(--accent); }
 #layout small { display: block; margin-top: .4rem; color: var(--quiet); font-size: .8rem; }
 
 /* The monitors to scale. The one being set has the accent for its edge. */
 #stage { position: relative; height: 7.5rem; border-radius: var(--round-large); background: var(--raised); touch-action: none; }
 #stage button {
   position: absolute; padding: 0 .3rem; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
-  font-size: .8rem; border-radius: 4px; background: var(--fill); color: var(--quiet);
+  font-size: .8rem; border-radius: var(--round); background: var(--fill); color: var(--quiet);
   border: 1px solid color-mix(in oklab, var(--ink) 20%, transparent);
   transition: background var(--quick), color var(--quick);
 }

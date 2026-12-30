@@ -1,0 +1,57 @@
+/* A bone-white strip above charcoal panels. Red marks the time and the active controls. */
+:root {
+  --ground: #141414;
+  --ink: #f5f3ee;
+  --quiet: #bab9b5;
+  --accent: #ff5046;
+  --on-accent: #100e0e;
+  --glint: #f5f3ee;
+  --good: #e6e5e0;
+  --warn: #ffaba5;
+  --danger: #ff7369;
+  --line: #424241;
+  --raised: #222;
+  --fill: #343433;
+  --fill-bright: #474745;
+  --pick: #393938;
+
+  --round: 0px;
+  --round-large: 0px;
+  --round-panel: 0px;
+  --round-knob: 1rem;
+  --glass-blur: 0px;
+  --glass-tint: var(--ground);
+  --glass-edge: #51514f;
+  --glass: var(--ground);
+  --glass-side: #090909;
+  --glass-shade: 0 .4rem 0 rgb(0 0 0 / .36);
+  --strong: 750;
+  --tracking: -.015em;
+  --heading-case: uppercase;
+  --art-tint: #191919;
+  --art-blend: luminosity;
+  --art-label: var(--accent);
+  --panel-summary: linear-gradient(var(--ink), var(--ink)) top / 100% 2px no-repeat, var(--raised);
+  --panel-track: .16rem;
+  --panel-scale: 1 1;
+  --duration-fast: .08s;
+  --duration-normal: .14s;
+  --settle: var(--ease-enter);
+
+  --bar-room: 0px;
+  --bar-mark-y: 24px;
+  --bar-band: var(--ink);
+  --bar-fill: none;
+  --bar-edge: none;
+  --bar-ink: var(--ground);
+  --bar-muted: #494947;
+  --bar-symbol: var(--ground);
+  --bar-hover: rgb(0 0 0 / .12);
+  --bar-current: var(--ground);
+  --bar-current-ink: var(--ink);
+  --bar-time: var(--accent);
+  --bar-time-ink: var(--on-accent);
+  --bar-time-muted: var(--on-accent);
+  --bar-time-icon: var(--on-accent);
+  --bar-control: 2.12rem;
+}

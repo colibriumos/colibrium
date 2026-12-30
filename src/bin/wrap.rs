@@ -162,6 +162,7 @@ fn start(mine: &Path, id: &str, command: &[OsString]) -> &'static str {
     // A folder that is not there cannot be made read-only, and the program
     // could then make it. So each is made first.
     let kept = places.guarded.iter().chain(&places.open);
+    let kept = kept.chain(&places.hidden);
     let made = kept.clone().try_for_each(fs::create_dir_all);
     if made
         .and_then(|()| private(mine))

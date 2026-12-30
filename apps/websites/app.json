@@ -1,0 +1,7 @@
+{
+  "name": "Websites",
+  "icon": "globe",
+  "about": "Make an app out of a website",
+  "words": ["website", "web app", "site", "add a website", "address", "link", "shortcut", "web"],
+  "access": ["sites.change"]
+}

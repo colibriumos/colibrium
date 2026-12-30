@@ -1,0 +1,34 @@
+/* Commands lays out what the kit draws: the command row, the command that
+   was looked at, and the list of the ones already made. */
+commands-panel { display: block; }
+/* The command and its button are one row, as wide as the list under it. */
+clbr-page, #tools { max-width: 52rem; margin-inline: auto; }
+#tools { flex-wrap: wrap; }
+#tools[hidden] { display: none; }
+#command { flex: 1; min-width: 0; font-family: var(--figures); }
+#add { display: flex; align-items: center; gap: var(--space-1); white-space: nowrap; }
+
+.said { margin: 0 0 var(--space-4); color: var(--quiet); font-size: var(--text-caption); }
+.trouble { margin: 0 0 var(--space-4); color: var(--danger); font-size: var(--text-caption); }
+
+/* The command that was looked at, before it is made an app. */
+.new { margin: 0 0 var(--space-6); padding: var(--space-4); background: var(--raised); border-radius: var(--round-large); }
+.new .what { display: flex; align-items: center; gap: var(--space-4); min-width: 0; }
+.new .picture {
+  flex: none; display: grid; place-items: center; width: 3.5rem; height: 3.5rem; overflow: hidden;
+  color: var(--quiet); font-size: 1.6rem; background: var(--fill); border-radius: var(--round-large);
+}
+.new .picture img { width: 100%; height: 100%; object-fit: contain; }
+.new .named { flex: 1; min-width: 0; display: grid; gap: var(--space-1); }
+.new label { color: var(--quiet); font-size: var(--text-caption); }
+.new input { width: 100%; }
+/* The command in full, as it will be run: nothing of it is cut or hidden. */
+.new .runs {
+  max-width: none; margin: var(--space-4) 0 0; padding: var(--space-2) var(--space-3); background: var(--fill); border-radius: var(--round);
+  font-family: var(--figures); font-size: var(--text-caption); white-space: pre-wrap; overflow-wrap: anywhere; user-select: text;
+}
+.new .where { margin: var(--space-2) 0 0; color: var(--quiet); font-size: var(--text-caption); }
+.new .answers { display: flex; justify-content: flex-end; gap: var(--space-2); margin-top: var(--space-4); }
+
+/* Beside each command: open it, or take it away. */
+.small { display: grid; place-items: center; width: 1.7rem; height: 1.7rem; padding: 0; min-width: 0; }

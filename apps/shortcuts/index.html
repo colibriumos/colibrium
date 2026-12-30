@@ -8,8 +8,11 @@
 <body>
   <clbr-app name="Shortcuts">
     <div slot="tools" id="tools">
-      <input id="find" type="search" placeholder="Search shortcuts" aria-label="Search shortcuts" autocomplete="off" spellcheck="false">
-      <button id="add" class="primary" aria-label="Add a shortcut" title="Add a shortcut">+</button>
+      <clbr-search>
+        <clbr-icon name="search"></clbr-icon>
+        <input id="find" type="search" placeholder="Search shortcuts" aria-label="Search shortcuts" autocomplete="off" spellcheck="false">
+      </clbr-search>
+      <button id="add" class="primary" aria-label="Add a shortcut" title="Add a shortcut"><clbr-icon name="plus"></clbr-icon> Add shortcut</button>
     </div>
     <clbr-page name="Shortcuts">
       <shortcuts-panel></shortcuts-panel>

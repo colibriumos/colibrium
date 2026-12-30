@@ -11,7 +11,8 @@ async function call(name, input = null) {
   throw refusal(output);
 }
 
-/** Every value and call the desktop offers: [{ name, kind, access, about }]. */
+/** Every value and call the desktop offers: [{ name, kind, access, background, about }].
+ * `background` says whether a backend may use it. */
 export const describe = () => call("desktop.describe");
 
 /**
@@ -47,7 +48,7 @@ export function watch(name, changed, stopped = () => {}) {
       stopped(error);
     }
   }
-  const seen = () => { end(); if (!document.hidden) listen(); };
+  const seen = () => { end(); if (!document.hidden || location.pathname === "/desktop/backend.html") listen(); };
   function stop() {
     over = true;
     end();
@@ -57,6 +58,44 @@ export function watch(name, changed, stopped = () => {}) {
   seen();
   return () => over || stop();
 }
+
+/** Standard fetch through the same manifest-checked HTTPS path in every context. */
+export const network = { fetch: (...args) => fetch(...args) };
+
+/** JSON shared by this app's windows, tabs and backend. Requires storage. */
+export const storage = {
+  get: key => call("storage.get", { key }),
+  set: (key, value) => call("storage.set", { key, value }),
+  remove: key => call("storage.remove", { key }),
+};
+
+/** Live events within this app. Store state separately for late joiners. */
+const listeners = new Map();
+let disconnect;
+export const events = {
+  emit: (name, data = null) => call("events.emit", { name, data }),
+  on(name, receive, stopped = () => {}) {
+    const token = {};
+    listeners.set(token, { name, receive, stopped });
+    disconnect ??= watch("events", event => {
+      for (const listener of [...listeners.values()]) {
+        if (listener.name === event.name) queueMicrotask(() => listener.receive(event.data));
+      }
+    }, error => {
+      const active = [...listeners.values()];
+      listeners.clear();
+      disconnect = null;
+      for (const listener of active) listener.stopped(error);
+    });
+    return () => {
+      listeners.delete(token);
+      if (!listeners.size) {
+        disconnect?.();
+        disconnect = null;
+      }
+    };
+  },
+};
 
 export const system = {
   /**
@@ -89,6 +128,106 @@ export const apps = {
   icon: app => `/desktop/apps/icon/${encodeURIComponent(app)}`,
 };
 
+/**
+ * The one file this app holds: the one the person opened it with, or the
+ * one they picked since in the desktop's own window. An app says which kinds it
+ * shows in app.json, under "opens": ["image/png", "application/pdf"], and
+ * which of them it writes back, under "edits": ["text/plain"]. Every file
+ * of text is "text/plain" here, whatever its name ends with. Only an app
+ * that comes with the desktop is opened with a file.
+ */
+export const files = {
+  /**
+   * Gives { name, type, size, edits, address }, or null when the app was
+   * opened by itself. `address` is where the bytes are: use it as the
+   * source of an image, or fetch it. No other file can be read. `edits`
+   * says whether `save` may write it. It refuses with why when the file
+   * the app was given cannot be shown.
+   */
+  opened: () => call("files.opened"),
+  /**
+   * Writes `text` to that file, in place of all that was in it, and gives
+   * { size }. It rejects with an InvalidStateError when something else
+   * changed the file since the app read it: ask the person, then save
+   * again with { over: true }. It rejects with a NotAllowedError when
+   * the app may not write the file.
+   */
+  async save(text, { over = false } = {}) {
+    const reply = await fetch(`/desktop/opened${over ? "/over" : ""}`, { method: "PUT", body: text });
+    const output = await reply.json();
+    if (reply.ok) return output;
+    throw refusal(output);
+  },
+  /**
+   * Shows the person the window to pick a file in, with the kinds the
+   * app opens. The file they pick takes the place of the one the app
+   * held: it gives what `opened` gives, or null when they picked none.
+   * The page names no file and no folder. It refuses with why when the
+   * file they picked cannot be shown, and the app holds what it held.
+   */
+  pick: () => call("files.pick"),
+  /**
+   * Saves `text` as a new file. The person says where, in the window to
+   * save in, which offers `name`: a name, with no folder. The app holds
+   * that file from then on: it gives what `opened` gives, or null when
+   * they chose no place. Only for an app that edits text.
+   */
+  async saveAs(text, { name = "Untitled" } = {}) {
+    if (!await call("files.place", { name })) return null;
+    const reply = await fetch("/desktop/opened/new", { method: "PUT", body: text });
+    const output = await reply.json();
+    if (reply.ok) return output;
+    throw refusal(output);
+  },
+};
+
+/**
+ * Apps made out of websites. Only the desktop's own Websites app may use
+ * these: a website runs with the whole network and can look like any
+ * other, so the person makes one themselves.
+ */
+export const sites = {
+  /** The websites the person made apps of: [{ app, name, address, host, also, glyph, icon }]. Hand one to <clbr-mark>. */
+  list: () => call("sites.list"),
+  /**
+   * Looks an address up, as a person types one: "gmail.com". Gives
+   * { address, host, name, picture, also }: the address made whole, what
+   * the site is called, its picture to show or null, and the other hosts
+   * the address led through. It refuses with why when the site is not there.
+   */
+  look: address => call("sites.look", { address }),
+  /** Makes an app of the website last looked up at this address, under this name. Gives { app }. */
+  add: (address, name) => call("sites.add", { address, name }),
+  /** Closes and removes a website's app, with the sign-in the site kept here. Gives { name }. */
+  remove: app => call("sites.remove", { app }),
+  /** Opens a website's app. */
+  open: app => call("sites.open", { app }),
+};
+
+/**
+ * Apps made out of terminal commands. Only the desktop's own Commands app
+ * may use these: such an app runs its command as the person's terminal
+ * does, with nothing held back, so the person makes one themselves.
+ */
+export const commands = {
+  /** The commands the person made apps of: [{ app, name, command, glyph, icon }]. Hand one to <clbr-mark>. */
+  list: () => call("commands.list"),
+  /**
+   * Looks at a command, as a person types one: "btop". Gives
+   * { command, name, program, picture, glyph }: the command as it will be
+   * run, what to call the app, the program it starts or null, and that
+   * program's picture to show or null. It refuses with why when the
+   * person's shell does not find the program.
+   */
+  look: command => call("commands.look", { command }),
+  /** Makes an app of this command under this name. Show the command in full first. Gives { app }. */
+  add: (command, name) => call("commands.add", { command, name }),
+  /** Closes and removes a command's app, which ends what it runs. Gives { name }. */
+  remove: app => call("commands.remove", { app }),
+  /** Opens a command's app. */
+  open: app => call("commands.open", { app }),
+};
+
 export const workspaces = {
   /** Brings workspace 1 to 10 to the screen. List "workspaces" in app.json, and watch "workspaces" to follow them. */
   show: id => call("workspaces.show", { id }),
@@ -107,6 +246,11 @@ export const notifications = {
    * One the desktop keeps up until something is over also has `stays: true`.
    */
   dismiss: id => call("notifications.dismiss", { id }),
+  /** Time out a banner without removing it from history. */
+  expire: id => call("notifications.expire", { id }),
+  /** Watch "notifications.history" for this session's notices with a read flag.
+   * List "notifications.history" in app.json. Use read, unread or clear on the ids shown. */
+  update: (ids, action) => call("notifications.update", { ids, action }),
 };
 
 export const programs = {
@@ -389,6 +533,7 @@ export const bar = {
    */
   set: text => call("bar.set", { text }),
   /**
+   * The built-in drawer toggles its reserved strip across workspaces.
    * For the app that is the bar: a click on the item `key`, which is `at`
    * pixels from the left of the screen. It opens the page the item leads
    * to in a card under it, or, for an item that stands for a program, that
@@ -413,6 +558,8 @@ export const packages = {
    * newer, app, icon }]. List "packages" in app.json.
    */
   search: query => call("packages.search", { query }),
+  /** Search rows for up to 40 exact package names, in order. Missing packages are skipped. */
+  lookup: names => call("packages.lookup", { names }),
   /** The software on this computer the person would know, in the same shape. */
   installed: () => call("packages.installed"),
   /**
@@ -465,6 +612,15 @@ export const packages = {
 
 /** Closes this app's window. A panel is hidden and stays ready for next time. */
 export const closeWindow = () => call("window.close");
+
+/**
+ * Says whether this window holds work that is not saved. While it does,
+ * closing the tile first fires the window event "leave": ask the person,
+ * then call `closeWindow()`, or call this again to stay open. A second
+ * close with no word from the page closes the tile, so say `unsaved(true)`
+ * again when the person backs out of the question.
+ */
+export const unsaved = (holds = true) => call("window.unsaved", { unsaved: holds });
 
 export const access = {
   /**

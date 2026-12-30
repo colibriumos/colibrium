@@ -101,6 +101,19 @@ const PLACES: [&str; 8] = [
 /// Events that mean a monitor came, went or was set anew by the config.
 const OUTPUTS: [&str; 3] = ["monitoradded", "monitorremoved", "configreloaded"];
 
+/// Events after which a window docked in the sidebar may be out of place.
+const WINDOWS: [&str; 9] = [
+    "openwindow",
+    "closewindow",
+    "movewindow",
+    "changefloatingmode",
+    "pin",
+    "workspace",
+    "focusedmon",
+    "monitoradded",
+    "configreloaded",
+];
+
 /// Reads Hyprland's `j/workspaces` and `j/activeworkspace` replies into
 /// `[{ id, windows, showing }]` in order, without its hidden workspaces.
 pub fn places(workspaces: &str, showing: &str) -> Option<Value> {
@@ -151,6 +164,22 @@ pub fn leave() -> io::Result<()> {
         "ok" | "" => Ok(()),
         _ => Err(io::Error::other(reply)),
     }
+}
+
+/// Sample the logical pointer and suspend easing for this resize in
+/// one compositor round trip. A busy compositor can skip a sample.
+pub(crate) fn drawer_drag() -> Option<i32> {
+    let reply = ask_within(
+        "[[BATCH]]j/cursorpos;/eval if clbr_drawer_drag then clbr_drawer_drag() end",
+        Duration::from_millis(4),
+    )
+    .ok()?;
+    // The cursor object comes first, followed by the eval acknowledgement.
+    let point = serde_json::Deserializer::from_str(&reply)
+        .into_iter::<Value>()
+        .next()?
+        .ok()?;
+    i32::try_from(point["x"].as_i64()?).ok()
 }
 
 /// Hyprland's own list of monitors, as it gives it.
@@ -220,6 +249,45 @@ pub fn follow(changed: impl Fn() + 'static) {
 /// is stopped.
 pub fn follow_monitors(changed: impl Fn() + 'static) -> Option<glib::JoinHandle<()>> {
     listen(&OUTPUTS, changed)
+}
+
+/// Calls `changed` whenever a window comes, goes or changes how it is held,
+/// until what it returns is stopped.
+pub fn follow_windows(changed: impl Fn() + 'static) -> Option<glib::JoinHandle<()>> {
+    listen(&WINDOWS, changed)
+}
+
+/// Hyprland's own list of windows, as it gives it.
+pub fn clients() -> Option<String> {
+    ask("j/clients").ok()
+}
+
+/// Hyprland's own list of layers, as it gives it.
+pub fn layers() -> Option<String> {
+    ask("j/layers").ok()
+}
+
+/// The number of the workspace on screen.
+pub fn showing() -> Option<i64> {
+    let reply: Value = serde_json::from_str(&ask("j/activeworkspace").ok()?).ok()?;
+    reply["id"].as_i64().filter(|id| *id > 0)
+}
+
+/// Runs several calls on windows in one round trip, in order. Each is one
+/// of Hyprland's own, written by the desktop: no page gives a word of it.
+pub fn dispatch(calls: &[String]) -> io::Result<()> {
+    if calls.is_empty() {
+        return Ok(());
+    }
+    let batch: Vec<String> = calls
+        .iter()
+        .map(|call| format!("/dispatch {call}"))
+        .collect();
+    let reply = ask(&format!("[[BATCH]]{}", batch.join(";")))?;
+    match reply.split_whitespace().all(|word| word == "ok") {
+        true => Ok(()),
+        false => Err(io::Error::other(reply)),
+    }
 }
 
 /// Calls `changed` after any of the events named.

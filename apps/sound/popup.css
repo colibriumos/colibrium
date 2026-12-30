@@ -1,12 +1,37 @@
-/* The card under the item in the bar. The desktop draws its glass and
-   hangs it there. It is this wide, and as tall as what it holds. */
-body > main { width: 18rem; padding-block: .9rem; overflow: hidden; }
-
-#where { margin: 0 0 .5rem; color: var(--quiet); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#row { display: flex; align-items: center; gap: 1rem; margin: 0 0 .7rem; max-width: none; }
-#volume { flex: 1; min-width: 0; }
-#figure { width: 4ch; text-align: right; font: 500 .9rem/1 var(--figures); font-variant-numeric: tabular-nums; }
-#quiet { display: flex; align-items: center; gap: .7rem; }
-#trouble { margin: .6rem 0 0; color: var(--quiet); font-size: .9rem; }
-/* The card is small. What went wrong takes the place of the switch. */
-body > main:has(#trouble:not([hidden])) #quiet { display: none; }
+/* The bars are a scale for the native range, never a microphone level. */
+main.clbr-popup { --panel-width: 20.5rem; }
+#reading, #quiet {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--space-3);
+  padding-inline: var(--space-2);
+}
+#reading label, #quiet { font-size: var(--text-body); color: var(--ink); }
+#figure { font: var(--strong) var(--text-display)/1 var(--text); letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+#row {
+  position: relative; margin: var(--space-3) var(--space-2) var(--space-4);
+  --cursor: .28rem;
+}
+#wave {
+  position: absolute; inset: 0 calc(var(--cursor) / 2); display: flex; align-items: center;
+  gap: .15rem; pointer-events: none;
+}
+#wave i {
+  flex: 1; border-radius: var(--round-knob); background: var(--fill-bright);
+  transition: scale var(--calm) var(--settle), background var(--quick);
+}
+#wave .lit { background: var(--accent); }
+#row:has(:disabled) #wave i, main:has(#muted:checked) #wave i { scale: 1 .28; }
+main:has(#muted:checked) .lit { background: var(--quiet); }
+#row:has(:active) #wave i { scale: 1 1.08; }
+#volume {
+  display: block; position: relative; width: 100%; height: 3.2rem; clip-path: none;
+  --handle: 100%;
+}
+#volume::-webkit-slider-thumb {
+  height: 100%; width: var(--cursor); border-image: none;
+  box-shadow: 0 0 0 2px var(--ground); background: var(--ink);
+}
+#volume:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: var(--space-1); border-radius: var(--round); }
+#volume:focus-visible::-webkit-slider-thumb { outline: none; }
+#volume:active::-webkit-slider-thumb { scale: 1 1.06; }
+#quiet { padding-top: var(--space-4); border-top: 1px solid var(--line); }
+#trouble { margin: var(--space-3) 0 0; color: var(--danger); font-size: var(--text-caption); }

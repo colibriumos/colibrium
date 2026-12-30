@@ -1,4 +1,4 @@
-// The four choices, as rows. The popup under the item in the bar shows
+// The five choices, as rows. The popup under the item in the bar shows
 // them, and so does the app's own page. A choice that closes programs is
 // asked once more in its own row before it is done.
 import { closeWindow, power, watch } from "/desktop.js";
@@ -75,7 +75,7 @@ class Menu extends LitElement {
           const { label, detail } = words(choice, this.asked);
           return html`
             <clbr-row label=${label} detail=${detail ?? nothing} .value=${choice.value}
-              ?data-asked=${this.asked === choice.value} ?disabled=${Boolean(this.busy) && this.busy !== choice.value}>
+              ?data-confirm=${Boolean(choice.sure)} ?data-asked=${this.asked === choice.value} ?disabled=${Boolean(this.busy) && this.busy !== choice.value}>
               <clbr-icon slot="start" name=${choice.icon}></clbr-icon>
             </clbr-row>`;
         })}

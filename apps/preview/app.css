@@ -1,0 +1,74 @@
+/* The page chooser only takes space while the reader is using it. */
+#pages { display: flex; }
+#jump {
+  inset: calc(2rem + var(--space-2)) var(--space-3) auto auto; margin: 0;
+  background: var(--ground); font-size: var(--text-caption);
+  padding-inline-start: var(--space-3);
+}
+#jump:popover-open { display: flex; align-items: center; gap: var(--space-2); }
+#place, #total { font: var(--text-caption)/1 var(--figures); }
+#place { width: 4.25rem; padding: var(--space-2); text-align: center; }
+#place::-webkit-inner-spin-button { display: none; }
+#total { color: var(--quiet); }
+#jump button { width: auto; padding: var(--space-2); color: var(--accent); }
+
+#stage {
+  grid-area: 1 / 1 / -1 / -1; position: relative; min-width: 0; min-height: 0;
+  overflow: auto; overscroll-behavior: none; display: grid; padding: 0; outline: none;
+  background: var(--ground);
+}
+#stage.moves { cursor: grab; }
+#stage.pulled { cursor: grabbing; user-select: none; }
+.picture img { margin: auto; display: block; max-width: none; }
+.picture img.dots { image-rendering: pixelated; }
+
+.clbr-actions button { color: var(--ink); }
+.clbr-actions button:is(:hover, :focus-visible) { color: var(--accent); }
+body:has(> #stage.picture) .clbr-actions button {
+  filter: drop-shadow(0 0 1px var(--ground)) drop-shadow(0 1px 2px var(--ground));
+}
+/* Contrast with the paper and the margins without painting a strip. */
+body:has(> #stage.pages) .clbr-actions { mix-blend-mode: difference; }
+#stage.pages {
+  align-content: start; justify-items: center; gap: var(--space-2); scrollbar-gutter: stable;
+  padding-top: var(--space-7);
+}
+.sheet {
+  width: calc(var(--w) * var(--zoom, 1) * 1px); height: calc(var(--h) * var(--zoom, 1) * 1px);
+  overflow: hidden; background: white;
+}
+.sheet canvas { display: block; width: 100%; height: 100%; }
+.sheet.broken { background: var(--fill); }
+
+/* A photo print and a document, drawn with the active palette. */
+#stage.says {
+  display: flex; padding: var(--space-5);
+  background: radial-gradient(ellipse 24rem 18rem at 50% 43%, var(--panel-wash), transparent), var(--ground);
+}
+.says section, .waits { margin: auto; text-align: center; }
+.says h1 { font-size: var(--text-display); letter-spacing: -.03em; }
+.says p { color: var(--quiet); margin-bottom: var(--space-5); }
+.says button { display: inline-flex; gap: var(--space-2); align-items: center; padding: var(--space-2) var(--space-4); }
+.says kbd { font: .74rem var(--figures); opacity: .8; }
+.prints { position: relative; width: 8rem; height: 6rem; margin: 0 auto var(--space-5); }
+.prints::before, .prints::after {
+  content: ""; position: absolute; border: .2rem solid var(--ink);
+  border-radius: var(--round-large); box-shadow: var(--glass-shade);
+}
+.prints::before {
+  width: 4.6rem; height: 5.6rem; right: .6rem; rotate: 12deg;
+  background: repeating-linear-gradient(var(--quiet) 0 .18rem, transparent .18rem .65rem) center / 68% 48% no-repeat, var(--ground);
+}
+.prints::after {
+  width: 6rem; height: 4.5rem; left: 0; bottom: .1rem; rotate: -10deg;
+  background: linear-gradient(140deg, transparent 54%, var(--ground) 55%) bottom right / 85% 100% no-repeat,
+    linear-gradient(40deg, var(--accent) 41%, transparent 42%),
+    radial-gradient(circle at 65% 30%, var(--glint) 12%, transparent 13%),
+    color-mix(in oklab, var(--accent) 45%, var(--ground));
+}
+.says section > clbr-icon { font-size: var(--text-display); color: var(--warn); margin-bottom: var(--space-3); }
+@media (prefers-reduced-motion: no-preference) {
+  .says section, .picture img { animation: reveal var(--calm) var(--ease-enter); }
+  @keyframes reveal { from { opacity: 0; } }
+}
+@media (max-height: 18rem) { .prints { display: none; } }

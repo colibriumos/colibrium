@@ -8,8 +8,13 @@
 #                                           the wallpaper's page
 #
 #   usr/lib/colibrium     the programs and the scripts that start them
+#   usr/bin/clbr          a link to the command a person types
 #   usr/share/colibrium   what comes with them and is not run: the apps,
 #                         the themes, the pictures, the wallpaper's page
+#   usr/share/applications  for each app that opens files, what the
+#                         system's list of programs needs to find it, and
+#                         which app opens each kind when nobody chose
+#   etc/xdg/xdg-desktop-portal  whose window a program picks a file in
 set -eu
 root=$(cd -P -- "$(dirname -- "$0")/.." && pwd)
 pages=
@@ -36,20 +41,32 @@ cp web/index.html web/sky.css web/sky.js "$share/web/"
 
 if [ -z "$pages" ]; then
     mkdir -p "$lib" "$share/backgrounds"
-    for program in wallpaper app net agent wrap lock shot keep clips; do
+    for program in wallpaper app net agent wrap lock shot keep clips clbr; do
         install -m755 "$built/$program" "$lib/"
     done
-    for script in start-wallpaper start-app start-host start-agent start-lock start-idle start-shot start-clips session greet move-choices; do
+    for script in start-wallpaper start-app start-host start-agent start-lock start-idle start-shot start-clips open-file session greet move-choices; do
         install -m755 "scripts/$script" "$lib/"
     done
     # Read by the scripts and the compositor, and not run.
-    for read in places hyprland.lua greeter.lua; do
+    sh scripts/assistant-guide > "$lib/assistant-guide.md"
+    for read in assistant.py places hyprland.lua greeter.lua; do
         install -m644 "scripts/$read" "$lib/"
     done
     # The pictures that can go behind everything: every PNG in assets but the mark.
     for picture in assets/*.png; do
         [ "$picture" = assets/logo.png ] || install -m644 "$picture" "$share/backgrounds/"
     done
+    # What the system's list of programs needs for the apps that open
+    # files. A test writes these from the apps' manifests and fails when
+    # they no longer match: see src/files.rs.
+    for entry in packaging/applications/*; do
+        install -Dm644 "$entry" "$to/usr/share/applications/${entry##*/}"
+    done
+    # Who draws the window a program picks a file in: see the file.
+    install -Dm644 packaging/portals/hyprland-portals.conf "$to/etc/xdg/xdg-desktop-portal/hyprland-portals.conf"
+    # The command a person types, where a terminal finds it.
+    mkdir -p "$to/usr/bin"
+    ln -sfn ../lib/colibrium/clbr "$to/usr/bin/clbr"
     # So that any login screen can start the session.
     install -Dm644 packaging/colibrium.desktop "$to/usr/share/wayland-sessions/colibrium.desktop"
     # The desktop's license, and those of what is built into its programs.
@@ -58,5 +75,9 @@ if [ -z "$pages" ]; then
     install -m644 assets/fonts/LICENSE-geist.txt "$licenses/LICENSE-geist.txt"
     install -m644 assets/icons/LICENSE "$licenses/LICENSE-lucide.txt"
     install -m644 src/LICENSE-lit.txt "$licenses/LICENSE-lit.txt"
+    install -m644 apps/preview/pdfjs/LICENSE "$licenses/LICENSE-pdfjs.txt"
+    install -m644 apps/editor/monaco/LICENSE "$licenses/LICENSE-monaco.txt"
+    install -m644 apps/editor/monaco/ThirdPartyNotices.txt "$licenses/NOTICES-monaco.txt"
 fi
 chmod -R u=rwX,go=rX "$to/usr"
+[ ! -d "$to/etc" ] || chmod -R u=rwX,go=rX "$to/etc"

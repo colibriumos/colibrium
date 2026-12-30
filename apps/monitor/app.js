@@ -9,7 +9,9 @@ const history = { load: [], used: [] };
 function ridge(svg, shares) {
   const first = MINUTE - shares.length;
   const points = shares.map((share, i) => `L${first + i},${(100 - 100 * share).toFixed(1)}`);
-  svg.querySelector("path").setAttribute("d", `M${first},100 ${points.join(" ")} L${MINUTE - 1},100 Z`);
+  const [fill, line] = svg.querySelectorAll("path");
+  fill.setAttribute("d", `M${first},100 ${points.join(" ")} L${MINUTE - 1},100 Z`);
+  line.setAttribute("d", points.join(" ").replace(/^L/, "M"));
 }
 
 function draw({ cpu, memory }) {

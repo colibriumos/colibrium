@@ -7,9 +7,9 @@
   "access": ["power", "awake"],
   "bar": {
     "section": "right",
-    "icon": "icon.svg",
+    "icon": "power",
     "text": "",
     "opens": "popup.html",
-    "size": [280, 360]
+    "size": [320, 420]
   }
 }

@@ -143,7 +143,7 @@ class Panel extends LitElement {
         ${now.networks.map(network => {
           const [state, tone] = standing(network, this.busy);
           return html`
-            <clbr-row label=${network.name} value=${network.name} state=${state} tone=${tone}
+            <clbr-row label=${network.name} detail=${network.joined ? state : nothing} value=${network.name} state=${network.joined ? nothing : state} tone=${tone}
               ?selected=${network.joined} ?disabled=${!joinable(network)}>
               ${strength(bars(network.strength))}
               ${network.security === "password" && !network.known ? locked : nothing}
@@ -170,12 +170,15 @@ class Panel extends LitElement {
     const now = this.now;
     if (!now) return html`<clbr-empty label="No Wi-Fi" detail="This computer has no Wi-Fi card that the desktop can use."></clbr-empty>`;
     return html`
-      <clbr-list>
-        <clbr-row label="Wi-Fi" detail=${status(now)}>
-          <input type="checkbox" role="switch" .checked=${now.on} ?disabled=${now.blocked}
-            @change=${event => this.change(() => wifi.set(event.target.checked)).then(done => { if (!done) event.target.checked = now.on; })}>
-        </clbr-row>
-      </clbr-list>
+      <div class="clbr-summary">
+        <clbr-list>
+          <clbr-row label="Wi-Fi" detail=${status(now)}>
+            <span class="clbr-symbol" slot="start" aria-hidden="true"><clbr-icon name="wifi"></clbr-icon></span>
+            <input type="checkbox" role="switch" .checked=${now.on} ?disabled=${now.blocked}
+              @change=${event => this.change(() => wifi.set(event.target.checked)).then(done => { if (!done) event.target.checked = now.on; })}>
+          </clbr-row>
+        </clbr-list>
+      </div>
       ${this.trouble ? html`<p class="trouble" role="alert">${this.trouble}</p>` : nothing}
       ${this.asking ? this.key() : this.networks(now)}
       ${this.asking ? nothing : this.kept(now)}`;

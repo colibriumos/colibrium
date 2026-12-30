@@ -12,7 +12,7 @@
 }
 #notes > li > div {
   position: relative; left: 0; min-height: 0; overflow: hidden; padding-bottom: .6rem;
-  animation: arrive var(--calm) cubic-bezier(.2, .8, .2, 1); transition: left var(--calm) ease-in;
+  animation: arrive var(--calm) var(--ease-enter); transition: left var(--calm) var(--ease-exit);
 }
 @keyframes room { from { grid-template-rows: 0fr; } }
 @keyframes arrive { from { left: 100%; } }
@@ -20,24 +20,37 @@
 #notes > li[data-leaving] > div { left: 100%; }
 
 #notes article {
-  position: relative; overflow: hidden; padding: .75rem 1rem .85rem;
-  background: var(--glass);
-  border: 1px solid var(--glass-edge); border-radius: var(--round-panel);
+  padding: var(--space-3) var(--space-4) var(--space-4);
+  background: var(--glass); border: 1px solid var(--glass-edge); border-radius: var(--round-panel);
 }
 #notes article:hover { border-color: color-mix(in oklab, var(--ink) 24%, transparent); }
-#notes small { display: block; margin-bottom: .2rem; font-size: .78rem; color: var(--quiet); }
-#notes strong { display: block; line-height: 1.3; overflow-wrap: anywhere; }
+#notes header {
+  display: flex; align-items: center; gap: var(--space-2); margin-bottom: var(--space-1);
+  color: var(--glint); font-size: var(--text-caption);
+}
+#notes header > clbr-icon { --icon: url(/icons/bell.svg); }
+#notes [data-stays] header > clbr-icon { --icon: url(/icons/pin.svg); }
+#notes small {
+  flex: 1; color: inherit; font-size: inherit; font-weight: var(--strong);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+#notes time { color: var(--quiet); font-variant-numeric: tabular-nums; white-space: nowrap; }
+#notes button {
+  --icon: url(/icons/x.svg);
+  display: grid; place-items: center; width: 1.75rem; height: 1.75rem;
+  margin-right: calc(-1 * var(--space-2)); padding: 0; color: var(--quiet);
+  background: none; box-shadow: none;
+}
+#notes button:hover { color: var(--ink); background: var(--hover); }
+#notes strong {
+  display: block; font-size: var(--text-title); line-height: 1.25; overflow-wrap: anywhere;
+}
+/* In a full stack, leave room for all four messages in the corner. */
+#notes:has(> li:nth-child(4)) strong {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+}
 #notes p {
-  margin: .25rem 0 0; max-width: none; color: var(--quiet); font-size: .86rem; line-height: 1.4;
-  white-space: pre-line; overflow-wrap: anywhere;
+  margin: var(--space-1) 0 0; max-width: none; color: var(--quiet);
+  font-size: var(--text-caption); line-height: 1.35; white-space: pre-line; overflow-wrap: anywhere;
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden;
 }
-/* The line along the bottom runs out as the notification's time does. The
-   page moves it once a second. As a running animation it was drawn every
-   frame, which kept the processor and the graphics busy while anything showed. */
-#notes article::after {
-  content: ""; position: absolute; left: 0; bottom: 0; height: 2px; background: var(--accent);
-  width: calc(var(--left, 1) * 100%);
-}
-/* One that stays has no time to run out. */
-#notes > li[data-stays] article::after { content: none; }

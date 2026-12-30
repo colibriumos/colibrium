@@ -9,23 +9,24 @@
 //! popup's page still runs in a process of its own. An item's menu is a
 //! popup too, told which item was pressed.
 use colibrium::{
-    access::{self, State, Store, Surface},
+    access::{self, Store, Surface},
     app::{self, Remedy},
-    hyprland, items, notes,
+    apps::Apps,
+    files, hyprland, items, notes,
     prompt::{Notice, Prompt},
-    running, surface,
+    running, sidebar, surface,
 };
 use gtk::{gdk, gio, glib, prelude::*};
 use std::{
     cell::{Cell, RefCell},
     collections::HashMap,
-    path::{Path, PathBuf},
+    path::Path,
     rc::Rc,
     time::Duration,
 };
 use webkit6::{LoadEvent, prelude::*};
 
-/// How long a closed popup stays loaded, in seconds, so it opens again at once.
+/// How long a closed popup or drawer stays ready to reopen, in seconds.
 const READY: u32 = 60;
 
 /// How long a page loaded to refresh an item may run.
@@ -121,6 +122,28 @@ fn main() -> glib::ExitCode {
             }
         };
     }
+    // `app --kind <app directory>` says whether the app is a website or a
+    // command, for the script that starts it: each runs in a service of
+    // another kind than an app with pages of its own.
+    if let [flag, root] = args.as_slice()
+        && flag == "--kind"
+    {
+        let manifest = access::manifest(Path::new(root));
+        let kind = match (manifest.site, manifest.command) {
+            (Some(_), _) => "site",
+            (None, Some(_)) => "command",
+            (None, None) => "app",
+        };
+        println!("{kind}");
+        return glib::ExitCode::SUCCESS;
+    }
+    // `app --look <address>` looks a website up for the Websites app and
+    // writes what it found. It shows nothing.
+    if let [flag, address] = args.as_slice()
+        && flag == "--look"
+    {
+        return colibrium::sites::look(address);
+    }
     let hosts = args.first().is_some_and(|first| first == "--host");
     if hosts {
         args.remove(0);
@@ -130,12 +153,34 @@ fn main() -> glib::ExitCode {
         .and_then(|dir| Path::new(dir).canonicalize().ok())
         .expect(usage);
     if hosts {
-        return host(root);
+        return host(Apps::beside(&root));
     }
     let id = app::id(&root).expect("app directory names use a-z, 0-9 and -");
     let manifest = access::manifest(&root);
-    let item = manifest.item;
     let part = args.get(1).map(String::as_str);
+    // A website is shown by a part of its own, which has no line to the
+    // desktop for a page to use.
+    if let (Some(site), None) = (&manifest.site, part) {
+        return colibrium::site::run(&id, &manifest.name, site);
+    }
+    // A command is shown in a terminal, which has no page at all.
+    if let (Some(command), None) = (&manifest.command, part) {
+        return colibrium::command::run(&id, &manifest.name, command);
+    }
+    // `app <app directory> open <file>` shows the app with a file the
+    // person opened. Only an app that came with the desktop is given one.
+    let part = match part {
+        Some(files::PART) => {
+            let given = match Apps::around(&root).ours(&id) {
+                true => args.get(2).ok_or_else(|| "No file was named.".to_owned()),
+                false => Err("Only the desktop's own apps are opened with a file.".to_owned()),
+            };
+            files::hand(given.and_then(|file| files::read(Path::new(file), &manifest)));
+            None
+        }
+        part => part,
+    };
+    let item = manifest.item;
     // The page this process shows, and where.
     let (place, page) = match (part, item) {
         (None, _) => (Place::App(manifest.surface), String::new()),
@@ -244,13 +289,16 @@ fn spare(application: &gtk::Application, kept: &Spare) {
 
 /// The desktop's host. Other programs ask it to show an app's popup, or to
 /// hide the one that shows.
-fn host(apps: PathBuf) -> glib::ExitCode {
+fn host(apps: Apps) -> glib::ExitCode {
     let application = gtk::Application::builder()
         .application_id(app::HOST)
         .build();
     let (popups, kept) = (Popups::default(), Spare::default());
     application.connect_startup(move |application| {
         spare(application, &kept);
+        colibrium::backend::start(application, apps.clone());
+        // Programs ask here for a file to be opened in one of the desktop's apps.
+        files::listen(apps.clone());
         // The host starts with the session, so it is the one that gives the
         // person's theme to the compositor and to other programs.
         app::dress();
@@ -336,7 +384,7 @@ struct Asked<'a> {
 /// item the person allowed has one.
 fn popup(
     application: &gtk::Application,
-    apps: &Path,
+    apps: &Apps,
     popups: &Popups,
     kept: &Spare,
     asked: Asked,
@@ -353,11 +401,10 @@ fn popup(
         return Err(none);
     }
     let root = Some(name).filter(|name| app::valid(name));
-    let root = root.and_then(|name| apps.join(name).canonicalize().ok());
+    let root = root.and_then(|name| apps.root(name)?.canonicalize().ok());
     let root = root.filter(|root| app::id(root).as_deref() == Some(name));
     let item = root.as_deref().and_then(|root| access::manifest(root).item);
-    let allowed =
-        Store::user().is_some_and(|store| store.state(name, access::ITEM) == State::Allowed);
+    let allowed = Store::user().is_some_and(|store| items::permitted(&store, apps, name));
     let (Some(root), Some(item), true) = (root, item, allowed) else {
         return Err(none);
     };
@@ -371,6 +418,16 @@ fn popup(
         true => format!("{name} menu"),
         false => name.to_owned(),
     };
+    // A second layer can receive a press before the old one has ever
+    // had keyboard focus. Retire its catcher explicitly, even on a quick
+    // switch. A press on the same item still toggles its existing card.
+    for (other, shown) in popups.borrow().iter() {
+        if *other != key
+            && let Some((put, _)) = &shown.put
+        {
+            put(false);
+        }
+    }
     if let Some(shown) = popups.borrow().get(&key) {
         let closed = shown.put.as_ref().is_some_and(|(_, open)| !open.get());
         // The same menu under another item is another menu to the person.
@@ -411,10 +468,8 @@ fn popup(
 /// How much of the top of the screen the bar has, going by the bar that
 /// is installed beside this app.
 fn bar(root: &Path) -> i32 {
-    let beside = root
-        .parent()
-        .map(|apps| access::manifest(&apps.join("bar")));
-    match beside.map(|bar| bar.surface) {
+    let beside = Apps::around(root).root("bar");
+    match beside.map(|bar| access::manifest(&bar).surface) {
         Some(Surface::Bar(height)) => height,
         _ => 0,
     }
@@ -434,7 +489,7 @@ fn open(
     let tile = place == Place::App(Surface::Tile);
     let escapes = matches!(
         place,
-        Place::App(Surface::Panel(..) | Surface::Drop(..)) | Place::Popup(..)
+        Place::App(Surface::Panel(..) | Surface::Drop(..) | Surface::Drawer) | Place::Popup(..)
     );
     let ends = place == Place::Unseen;
     // The compositor draws a tile's frame and decides its size.
@@ -456,6 +511,7 @@ fn open(
         }
         Place::App(Surface::Drop(width, height)) => surface::panel(&window, (width, height), true),
         Place::App(Surface::Bar(height)) => surface::bar(&window, height),
+        Place::App(Surface::Drawer) => surface::drawer(&window),
         Place::App(Surface::Corner(width, _)) => surface::corner(&window, width),
         Place::App(Surface::Sign(width, _)) => surface::sign(&window, width),
         // A popup's window is laid out once its view is there to be told.
@@ -476,6 +532,11 @@ fn open(
     if let Place::App(Surface::Bar(_)) = place {
         surface::dims(application, &view);
     }
+    let sidebar = if place == Place::App(Surface::Drawer) {
+        sidebar::Host::new(root, &view)
+    } else {
+        None
+    };
     let again: Option<Rc<dyn Fn()>> = access::manifest(root).again.then(|| {
         let page = view.downgrade();
         Rc::new(move || {
@@ -605,6 +666,21 @@ fn open(
         }
     };
     desk.on_close(leave.clone());
+    // A page that holds work that is not saved is told before its tile
+    // closes, once, and closes it itself when the person has answered.
+    if tile {
+        window.connect_close_request({
+            let (desk, page) = (desk.clone(), view.downgrade());
+            move |_| match (desk.holds(), page.upgrade()) {
+                (true, Some(page)) => {
+                    let told = "dispatchEvent(new CustomEvent('leave'))";
+                    page.evaluate_javascript(told, None, None, gio::Cancellable::NONE, |_| {});
+                    glib::Propagation::Stop
+                }
+                _ => glib::Propagation::Proceed,
+            }
+        });
+    }
     desk.on_keyboard({
         let window = window.downgrade();
         move || window.upgrade().is_some_and(|window| window.is_active())
@@ -614,13 +690,22 @@ fn open(
         let leave = leave.clone();
         glib::timeout_add_seconds_local_once(REFRESH, leave);
     }
-    // F6 moves the keyboard from the app to the notice. Escape always
-    // takes a panel or a popup away, so a page can never keep the keyboard.
+    // F6 leaves sidebar content for the tab strip, or focuses a notice.
+    // Only a focused native terminal can keep Escape for the running program.
     let keys = gtk::EventControllerKey::new();
     keys.set_propagation_phase(gtk::PropagationPhase::Capture);
     keys.connect_key_pressed({
         let (notice, card, leave) = (notice.clone(), prompt.widget().clone(), leave.clone());
+        let sidebar = sidebar.clone();
         move |_, key, _, _| {
+            if let Some(host) = sidebar.as_ref() {
+                if host.key(key) {
+                    return glib::Propagation::Stop;
+                }
+                if key == gdk::Key::Escape && host.typing() {
+                    return glib::Propagation::Proceed;
+                }
+            }
             let busy = card.is_visible() || notice.widget().focus_child().is_some();
             if key == gdk::Key::Escape && escapes && !busy {
                 leave();
@@ -636,7 +721,14 @@ fn open(
     // The keyboard goes back to the page each time a panel is shown.
     window.connect_show({
         let view = view.downgrade();
+        let sidebar = sidebar.clone();
         move |_| {
+            if let Some(host) = sidebar.as_ref() {
+                host.refresh();
+                if host.focus() {
+                    return;
+                }
+            }
             if let Some(view) = view.upgrade() {
                 view.grab_focus();
             }
@@ -656,7 +748,13 @@ fn open(
     // Another window of this app, or System, may change an answer.
     let answers = surface::watch(desk.answers(), {
         let desk = desk.clone();
-        move || desk.settle()
+        let sidebar = sidebar.clone();
+        move || {
+            desk.settle();
+            if let Some(host) = &sidebar {
+                host.refresh();
+            }
+        }
     });
 
     let weak = view.downgrade();
@@ -665,15 +763,17 @@ fn open(
             view.reload();
         }
     });
+    let ended = desk.clone();
     window.connect_destroy(move |_| {
+        ended.end();
         files.cancel();
         answers.cancel();
     });
     view.load_uri(&format!("{}{page}", app::address(id)));
     // Under a popup, a window that catches a press anywhere else.
     let (mut under, mut shows) = (None, None);
-    if let Place::Popup(..) = place {
-        let catcher = surface::catcher(application, {
+    if let Some(popup) = &hung {
+        let catcher = popup.catcher(application, {
             let (leave, card) = (leave.clone(), prompt.widget().clone());
             move || {
                 if !card.is_visible() {
@@ -703,7 +803,7 @@ fn open(
         let set: Put = Rc::new({
             let (under, over, open) = (catcher.downgrade(), over.clone(), open.clone());
             let (notice, desk) = (notice.clone(), desk.clone());
-            let (page, hung) = (view.downgrade(), hung.as_ref().map(Rc::downgrade));
+            let (page, hung) = (view.downgrade(), Rc::downgrade(popup));
             move |on| {
                 if open.replace(on) == on {
                     return;
@@ -713,8 +813,7 @@ fn open(
                         timer.remove();
                     }
                 }
-                let hung = hung.as_ref().and_then(|hung| hung.upgrade());
-                let (Some(page), Some(hung)) = (page.upgrade(), hung) else {
+                let (Some(page), Some(hung)) = (page.upgrade(), hung.upgrade()) else {
                     return;
                 };
                 // The page is told when it goes and when it is back, so its
@@ -760,7 +859,8 @@ fn open(
     // can leave the way it came. It is hidden after that, and shown again
     // the next time. One that hangs under the bar has the rest of the
     // screen dimmed while it shows, and a press out there closes it.
-    if let Place::App(Surface::Panel(..) | Surface::Drop(..)) = place {
+    let drawer = place == Place::App(Surface::Drawer);
+    if let Place::App(Surface::Panel(..) | Surface::Drop(..) | Surface::Drawer) = place {
         let dim = matches!(place, Place::App(Surface::Drop(..))).then(|| {
             let (leave, card) = (leave.clone(), prompt.widget().clone());
             let dim = surface::dimmer(application, move || {
@@ -776,6 +876,7 @@ fn open(
         let going: Rc<RefCell<Option<glib::SourceId>>> = Rc::default();
         let open = Rc::new(Cell::new(true));
         let set: Put = Rc::new({
+            let sidebar = sidebar.clone();
             let (window, page, open) = (window.downgrade(), view.downgrade(), open.clone());
             let dim = dim.as_ref().map(|dim| dim.downgrade());
             let application = application.clone();
@@ -789,6 +890,43 @@ fn open(
                 let (Some(window), Some(page)) = (window.upgrade(), page.upgrade()) else {
                     return;
                 };
+                // Map or unmap the drawer and change its reserved width in
+                // the same commit. Hyprland slides the sheet with the tiles.
+                if drawer {
+                    // A program's window in the sidebar is covered by its
+                    // page first, so the sidebar slides away whole.
+                    match (&sidebar, on) {
+                        (Some(host), false) => {
+                            let (window, open) = (window.downgrade(), open.clone());
+                            host.leaving(move || {
+                                if !open.get()
+                                    && let Some(window) = window.upgrade()
+                                {
+                                    window.set_visible(false);
+                                }
+                            });
+                        }
+                        _ => {
+                            window.set_visible(on);
+                            if let Some(host) = &sidebar {
+                                host.staying();
+                            }
+                        }
+                    }
+                    if !on {
+                        let (idle, retire) = (going.clone(), over.clone());
+                        let sidebar = sidebar.clone();
+                        going.replace(Some(glib::timeout_add_seconds_local(READY, move || {
+                            if sidebar.as_ref().is_some_and(|host| host.keep_alive()) {
+                                return glib::ControlFlow::Continue;
+                            }
+                            idle.take();
+                            retire();
+                            glib::ControlFlow::Break
+                        })));
+                    }
+                    return;
+                }
                 let away = match on {
                     true => "delete document.documentElement.dataset.away",
                     false => "document.documentElement.dataset.away = ''",
@@ -832,7 +970,7 @@ fn open(
         // A panel holds the keyboard, and a popup under the bar cannot have
         // it while the panel does. The host says when it is about to show
         // one, and the panel goes at once, without the moment it takes to leave.
-        if let Some(bus) = application.dbus_connection() {
+        if !drawer && let Some(bus) = application.dbus_connection() {
             let (set, panel, plain) = (set.clone(), window.downgrade(), dim.is_none());
             let turned = bus.subscribe_to_signal(
                 Some(app::HOST),
@@ -860,9 +998,21 @@ fn open(
     let (bar, card) = (notice.widget().upcast_ref(), prompt.widget().upcast_ref());
     let aside = match place {
         // Too small to hold what the desktop says, which gets a window of its own.
-        Place::App(Surface::Bar(_) | Surface::Corner(..) | Surface::Sign(..))
+        Place::App(Surface::Bar(_) | Surface::Drawer | Surface::Corner(..) | Surface::Sign(..))
         | Place::Popup(..) => {
-            window.set_child(Some(&view));
+            if drawer {
+                let grip = sidebar
+                    .clone()
+                    .map(|host| Rc::new(move |on| host.dragging(on)) as Rc<dyn Fn(bool)>);
+                surface::drawer_content(
+                    &window,
+                    &view,
+                    sidebar.as_ref().map(|host| &host.slot),
+                    grip,
+                );
+            } else {
+                window.set_child(Some(&view));
+            }
             // Shown, not presented: presenting asks the compositor for the
             // keyboard and waits for its answer. A layer gets the keyboard
             // by its own rules.

@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Editor</title>
+<link rel="stylesheet" href="/desktop.css">
+<link rel="stylesheet" href="monaco/vs/editor/editor.main.css">
+<link rel="stylesheet" href="app.css">
+<body>
+  <div class="clbr-actions" id="bar" role="group" aria-label="Editor tools" hidden>
+    <button id="find" title="Find (Ctrl+F)" aria-label="Find"><clbr-icon name="search"></clbr-icon></button>
+    <button id="wrap" title="Word wrap (Alt+Z)" aria-label="Word wrap" aria-pressed="false"><clbr-icon name="wrap-text"></clbr-icon></button>
+    <button id="open" title="Open another file (Ctrl+O)" aria-label="Open another file"><clbr-icon name="folder-open"></clbr-icon></button>
+    <button id="as" title="Save as (Ctrl+Shift+S)" aria-label="Save as"><clbr-icon name="copy-plus"></clbr-icon></button>
+    <button id="save" title="Save (Ctrl+S)" aria-label="Save" disabled><clbr-icon name="save"></clbr-icon></button>
+    <span id="state" role="status"></span>
+  </div>
+  <main><div id="stage"></div></main>
+  <script src="monaco/vs/loader.js"></script>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

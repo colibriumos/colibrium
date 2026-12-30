@@ -38,10 +38,11 @@ if [[ ${1:-} == run ]]; then
     exit
 fi
 
-cargo build --locked --release --features web --bin wallpaper --bin app --bin net --bin agent --bin wrap --bin lock --bin shot --bin keep --bin clips
+cargo build --locked --release --features web --bin wallpaper --bin app --bin net --bin agent --bin wrap --bin lock --bin shot --bin keep --bin clips --bin clbr
 mkdir -p "$home"
 # Replace files in one step, so a running copy is never written over.
-for file in scripts/{start-app,start-host,start-agent,start-clips,start-lock,start-shot,start-wallpaper,places,move-choices,hyprland.lua} target/release/{agent,app,clips,keep,lock,net,shot,wallpaper,wrap}; do
+sh scripts/assistant-guide > "$home/.new" && mv "$home/.new" "$home/assistant-guide.md"
+for file in scripts/{assistant.py,start-app,start-host,start-agent,start-clips,start-lock,start-shot,start-wallpaper,places,move-choices,hyprland.lua} target/release/{agent,app,clbr,clips,keep,lock,net,shot,wallpaper,wrap}; do
     cp "$file" "$home/.new" && mv "$home/.new" "$home/$(basename "$file")"
 done
 # The pictures that can go behind everything: every PNG in assets but the mark.

@@ -1,6 +1,6 @@
 [package]
 name = "colibrium"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 license = "MIT"
 default-run = "colibrium"
@@ -15,7 +15,7 @@ quick-xml = { version = "0.37", optional = true }
 strip = true
 
 [features]
-web = ["dep:futures-channel", "dep:gtk", "dep:gtk4-layer-shell", "dep:gtk4-session-lock", "dep:png", "dep:quick-xml", "dep:serde_json", "dep:wayland-client", "dep:wayland-protocols", "dep:webkit6"]
+web = ["dep:futures-channel", "dep:gtk", "dep:gtk4-layer-shell", "dep:gtk4-session-lock", "dep:png", "dep:quick-xml", "dep:serde_json", "dep:soup", "dep:wayland-client", "dep:wayland-protocols", "dep:webkit6", "dep:vte4"]
 
 [dependencies.gtk]
 package = "gtk4"
@@ -42,8 +42,19 @@ optional = true
 version = "1"
 optional = true
 
+[dependencies.vte4]
+version = "0.10"
+optional = true
+
 [dependencies.webkit6]
 version = "0.6"
+optional = true
+
+# Says which name a host is registered under, for a website shown as an app.
+# The web engine is built on it, so it adds nothing to what is installed.
+[dependencies.soup]
+package = "soup3"
+version = "0.9"
 optional = true
 
 # The wrapper asks the compositor for a display socket of its own.
@@ -94,6 +105,12 @@ required-features = ["web"]
 [[bin]]
 name = "keep"
 path = "src/bin/keep.rs"
+required-features = ["web"]
+
+# The command a person types: clbr install, remove, list.
+[[bin]]
+name = "clbr"
+path = "src/bin/clbr.rs"
 required-features = ["web"]
 
 [[bin]]

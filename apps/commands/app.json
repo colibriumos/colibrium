@@ -1,0 +1,7 @@
+{
+  "name": "Commands",
+  "icon": "square-terminal",
+  "about": "Make an app out of a terminal command",
+  "words": ["command", "terminal", "tui", "shell", "bash", "add a command", "shortcut", "btop"],
+  "access": ["commands.change"]
+}

@@ -1,0 +1,13 @@
+#!/bin/sh
+# Build a single reference from the same skills developers use.
+set -eu
+cd "$(dirname "$0")/.."
+cat <<'TEXT'
+Colibrium is a Linux desktop on Arch Linux and Hyprland. The bar on top includes Calendar under the date, status popups and a rightmost drawer toggle. The drawer reserves space across workspaces. Drag its left edge to resize or double-click it to return to 20% width. Notifications has Recent and Unread for this login. Terminal keeps a shell across tab changes. Assistant gives advice. With an agent that has the colibrium tools it can also change the theme, background, volume, text size, brightness, shortcuts and sleep times and open apps. The person allows each change in the chat first.
+Open the launcher with Super + Space. Search for Theme (Sheer, Flat, Monochrome, Monokai, Tokyo Night, Cyberpunk, Charcoal), Background, Display, Shortcuts, Software, Wi-Fi, Sound, Bluetooth, Power or System. System → Access manages existing app grants. The Shortcuts app shows current bindings. Defaults follow and can be customised. In a nested local desktop the modifier is Alt.
+TEXT
+grep '^key(mod ' scripts/hyprland.lua | cut -d ',' -f1,2
+for skill in .agents/skills/colibrium-*/SKILL.md; do
+    printf '\n'
+    cat "$skill"
+done

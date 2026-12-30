@@ -4,4 +4,8 @@ power-rest, power-menu { display: block; }
 clbr-icon { font-size: 1.15rem; color: var(--quiet); }
 clbr-row[data-asked] { color: var(--warn); }
 clbr-row[data-asked] clbr-icon { color: inherit; }
-.trouble { margin: -.75rem 1rem 1.25rem; color: var(--danger); font-size: .9rem; }
+power-menu clbr-row[data-asked]::part(row) { background: color-mix(in oklab, var(--warn) 13%, transparent); }
+.trouble { margin: var(--space-3) var(--space-2); color: var(--danger); font-size: .9rem; }
+power-menu clbr-row:not([data-confirm]) + [data-confirm] {
+  margin-top: var(--space-2); padding-top: var(--space-2); border-top: 1px solid var(--line);
+}

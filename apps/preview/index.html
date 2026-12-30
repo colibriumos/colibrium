@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Preview</title>
+<link rel="stylesheet" href="/desktop.css">
+<link rel="stylesheet" href="app.css">
+<body>
+  <div id="tools" class="clbr-actions" role="group" aria-label="Preview tools" hidden>
+    <button id="open" aria-label="Open another file" title="Open another file (Ctrl+O)"><clbr-icon name="folder-open"></clbr-icon></button>
+    <div id="pages" role="group" aria-label="Page navigation" hidden>
+      <button id="previous" title="Previous page" aria-label="Previous page"><clbr-icon name="chevron-up"></clbr-icon></button>
+      <button id="page" popovertarget="jump" aria-label="Go to page"><clbr-icon name="files"></clbr-icon></button>
+      <button id="next" title="Next page" aria-label="Next page"><clbr-icon name="chevron-down"></clbr-icon></button>
+    </div>
+    <button id="out" aria-label="Zoom out" title="Zoom out (−)"><clbr-icon name="minus"></clbr-icon></button>
+    <button id="in" aria-label="Zoom in" title="Zoom in (+)"><clbr-icon name="plus"></clbr-icon></button>
+    <button id="fit" aria-label="Fit to window" title="Fit to window (0)"><clbr-icon name="scan"></clbr-icon></button>
+    <button id="fullscreen" hidden aria-label="Enter full screen" title="Enter full screen (F11)"><clbr-icon name="maximize"></clbr-icon></button>
+  </div>
+  <form id="jump" popover aria-label="Go to page">
+    <label for="place">Page</label>
+    <input id="place" type="number" min="1" inputmode="numeric" autocomplete="off" autofocus required aria-describedby="total">
+    <span id="total"></span>
+    <button title="Go to page" aria-label="Go to page"><clbr-icon name="arrow-right"></clbr-icon></button>
+  </form>
+  <main id="stage" tabindex="0" aria-label="Preview"></main>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

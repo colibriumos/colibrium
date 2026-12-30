@@ -9,7 +9,7 @@
   "access": ["sound", "sound.change"],
   "bar": {
     "section": "right",
-    "icon": "icon.svg",
+    "icon": "volume-2",
     "text": "Sound",
     "opens": "popup.html"
   }

@@ -1,0 +1,58 @@
+/* Editor tabs, a lime clock and syntax colours on warm graphite. */
+:root {
+  --ground: #272822;
+  --ink: #f8f8f2;
+  --quiet: #c0bdac;
+  --accent: #a6e22e;
+  --on-accent: #1c2012;
+  --glint: #66d9ef;
+  --good: #b49bff;
+  --warn: #fdad49;
+  --danger: #ff6188;
+  --line: #494a40;
+  --raised: #33342d;
+  --fill: #42433a;
+  --fill-bright: #55564a;
+  --pick: #454439;
+
+  --round: 3px;
+  --round-large: 5px;
+  --round-panel: 6px;
+  --round-knob: 3px;
+  --glass-blur: 0px;
+  --glass-tint: var(--ground);
+  --glass-edge: #535447;
+  --glass: var(--ground);
+  --glass-side: #1d1e19;
+  --glass-shade: 0 .65rem 1.4rem rgb(0 0 0 / .38);
+  --text: var(--figures);
+  --strong: 600;
+  --tracking: -.025em;
+  --heading-ink: #e6db74;
+  --tab-fill: var(--raised);
+  --tab-edge: inset 0 3px var(--accent);
+  --art-label: var(--glint);
+  --art-tint: #292820;
+
+  /* The same colour key runs above a popup heading and under the bar. */
+  --panel-summary: linear-gradient(90deg, #f92672 25%, #fd971f 25% 50%, var(--glint) 50% 75%, #ae81ff 75%) top / 100% 3px no-repeat, #1d1e19;
+  --panel-selected: #393b2c;
+  --panel-scale: 1 .96;
+  --panel-spring: var(--ease-enter);
+  --duration-normal: .18s;
+  --bar-band: linear-gradient(90deg, #f92672 25%, #fd971f 25% 50%, var(--glint) 50% 75%, #ae81ff 75%) bottom / 100% 3px no-repeat, #1d1e19;
+  --bar-fill: none;
+  --bar-edge: none;
+  --bar-round: 0px;
+  --bar-room: 0px 0px 3px;
+  --bar-control: 2.3rem;
+  --bar-current: var(--raised);
+  --bar-current-ink: var(--accent);
+  --bar-tab-edge: inset 0 3px var(--accent);
+  --bar-time: var(--accent);
+  --bar-time-ink: var(--on-accent);
+  --bar-time-muted: var(--on-accent);
+  --bar-time-icon: var(--on-accent);
+  --bar-symbol: #ae81ff;
+  --bar-mark-y: 22.5px;
+}

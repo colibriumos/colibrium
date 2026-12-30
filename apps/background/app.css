@@ -9,7 +9,7 @@
   /* One picture, as wide and as high as the one in the middle. */
   --wide: 40rem;
   --high: 22.5rem;
-  --leave: cubic-bezier(.4, 0, 1, 1);
+  --leave: var(--ease-exit);
   /* How far down the row starts. The words under it end above the place of the desktop's notices. */
   --top: 1.5rem;
 }
@@ -34,7 +34,7 @@ body > main { position: fixed; inset: 0; height: auto; padding: 0; border: 0; bo
 #row li[data-at="0"] { z-index: 5; box-shadow: 0 1.6rem 4.4rem rgb(0 0 0 / .6), 0 0 3.6rem color-mix(in oklab, var(--accent) 16%, transparent); }
 #row li::after {
   content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1.5px; pointer-events: none;
-  background: linear-gradient(to bottom, transparent 20%, rgb(84 80 86) 80%), linear-gradient(90deg, rgb(255 255 255 / .16), var(--accent) 28%, var(--glint) 50%, var(--accent) 72%, rgb(255 255 255 / .16));
+  background: linear-gradient(to bottom, transparent 20%, color-mix(in oklab, var(--ink) 34%, transparent) 80%), linear-gradient(90deg, rgb(255 255 255 / .16), var(--accent) 28%, var(--glint) 50%, var(--accent) 72%, rgb(255 255 255 / .16));
   -webkit-mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
   opacity: 0; transition: opacity .2s;
 }
@@ -49,13 +49,12 @@ body > main { position: fixed; inset: 0; height: auto; padding: 0; border: 0; bo
 #row li[data-at="after"] { z-index: 1; transform: translateX(37rem) translateZ(-32rem) rotateY(-52deg); filter: brightness(.2); opacity: 0; pointer-events: none; }
 
 /* Under the row, the name of the one in the middle and one line about it. A tile may be behind the words. */
-#name, #note, #said {
+#note, #said {
   position: absolute; left: 0; right: 0; margin: 0; max-width: none; text-align: center;
   text-shadow: 0 1px 2px rgb(0 0 0 / .9), 0 0 1.1rem rgb(0 0 0 / .8);
   opacity: 0; transition: opacity .09s;
 }
-#name { top: calc(var(--top) + var(--high) + 1.9rem); font-size: 1.55rem; font-weight: 300; color: var(--ink); }
-#note { top: calc(var(--top) + var(--high) + 4.3rem); font-size: .92rem; color: color-mix(in oklab, var(--ink) 74%, transparent); }
+#note { top: calc(var(--top) + var(--high) + 4.3rem); font-size: var(--text-caption); color: var(--quiet); }
 #said { top: calc(var(--top) + var(--high) / 2 - 1rem); font-size: 1.05rem; color: var(--ink); }
 #said[hidden] { display: none; }
 /* Under the words, colours for the desktop's accent: the theme's own first, then the ones that stand
@@ -65,20 +64,20 @@ body > main { position: fixed; inset: 0; height: auto; padding: 0; border: 0; bo
   opacity: 0; transition: opacity .09s;
 }
 #tint[hidden] { display: none; }
-#tint > span { font-size: .8rem; color: color-mix(in oklab, var(--ink) 74%, transparent); margin-right: .3rem; text-shadow: 0 1px 2px rgb(0 0 0 / .9), 0 0 1.1rem rgb(0 0 0 / .8); }
+#tint > span { font-size: .8rem; color: var(--quiet); margin-right: .3rem; text-shadow: 0 1px 2px rgb(0 0 0 / .9), 0 0 1.1rem rgb(0 0 0 / .8); }
 #tint > i { width: 1px; height: 1.2rem; background: color-mix(in oklab, var(--ink) 30%, transparent); }
 #tint > button {
-  width: 1.4rem; height: 1.4rem; padding: 0; border-radius: var(--round); background: var(--colour);
+  width: 1.55rem; height: 1.55rem; padding: 0; border-radius: var(--round-knob); background: var(--colour);
   box-shadow: 0 1px 3px rgb(0 0 0 / .5), inset 0 0 0 1px rgb(255 255 255 / .14);
 }
 #tint > button:hover { background: var(--colour); scale: 1.12; }
-#tint > button[aria-pressed="true"] { outline: 1.5px solid var(--ink); outline-offset: 2.5px; }
+#tint > button[aria-pressed="true"] { outline: 2px solid var(--ink); outline-offset: 3px; scale: 1.1; }
 /* What went wrong with a picking, in the line's place. */
 #note.wrong { color: var(--ink); }
 
 /* Open. */
 [data-open="true"]:not([data-away]) #row { opacity: 1; transform: none; transition: transform .46s var(--settle), opacity .14s; }
-[data-open="true"]:not([data-away]) :is(#name, #note, #said, #tint) { opacity: 1; transition: opacity .2s .08s; }
+[data-open="true"]:not([data-away]) :is(#note, #said, #tint) { opacity: 1; transition: opacity .2s .08s; }
 @media (prefers-reduced-motion: reduce) {
-  #row, #row li, #name, #note { transition-duration: .01s !important; transition-delay: 0s !important; }
+  #row, #row li, #note { transition-duration: .01s !important; transition-delay: 0s !important; }
 }

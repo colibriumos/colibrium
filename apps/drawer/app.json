@@ -1,0 +1,12 @@
+{
+  "name": "Right drawer",
+  "icon": "panel-right",
+  "surface": "drawer",
+  "glass": true,
+  "access": ["notifications.history", "apps.list", "apps.open"],
+  "bar": {
+    "section": "right",
+    "icon": "panel-right",
+    "text": ""
+  }
+}

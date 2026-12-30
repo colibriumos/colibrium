@@ -147,7 +147,7 @@ class Panel extends LitElement {
         ? html`<clbr-list act label=${now.searching ? "Nearby, still searching" : "Nearby"} @act=${act}>${nearby.map(device => this.row(device))}</clbr-list>`
         : html`<clbr-empty label=${now.searching ? "Searching for devices" : "No other devices nearby"}
             detail="Put the device in pairing mode so that it can be found."></clbr-empty>`}
-      ${now.searching ? nothing : html`<p class="search"><button class="plain" @click=${() => this.search()}>Search again</button></p>`}`;
+      ${now.searching ? nothing : html`<p class="search"><button class="plain" @click=${() => this.search()}><clbr-icon name="refresh-cw"></clbr-icon> Search again</button></p>`}`;
   }
 
   render() {
@@ -156,11 +156,14 @@ class Panel extends LitElement {
     const now = this.now;
     if (!now) return html`<clbr-empty label="No Bluetooth" detail="This computer has no Bluetooth that the desktop can use."></clbr-empty>`;
     return html`
-      <clbr-list>
-        <clbr-row label="Bluetooth" detail=${status(now)}>
-          <input type="checkbox" role="switch" .checked=${now.on} ?disabled=${now.blocked} @change=${event => this.power(event, now)}>
-        </clbr-row>
-      </clbr-list>
+      <div class="clbr-summary">
+        <clbr-list>
+          <clbr-row label="Bluetooth" detail=${status(now)}>
+            <span class="clbr-symbol" slot="start" aria-hidden="true"><clbr-icon name="bluetooth"></clbr-icon></span>
+            <input type="checkbox" role="switch" .checked=${now.on} ?disabled=${now.blocked} @change=${event => this.power(event, now)}>
+          </clbr-row>
+        </clbr-list>
+      </div>
       ${this.trouble ? html`<p class="trouble" role="alert">${this.trouble}</p>` : nothing}
       ${now.pairing ? this.code(now.pairing) : this.devices(now)}`;
   }

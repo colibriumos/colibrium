@@ -4,13 +4,17 @@
 <title>Sound</title>
 <link rel="stylesheet" href="/desktop.css">
 <link rel="stylesheet" href="popup.css">
-<main>
-  <p id="where"></p>
-  <p id="row">
-    <input id="volume" type="range" min="0" max="100" step="1" aria-label="Volume" disabled>
-    <output id="figure" for="volume">–</output>
-  </p>
-  <label id="quiet"><input id="muted" type="checkbox" role="switch" disabled> Mute</label>
-  <p id="trouble" hidden></p>
+<main class="clbr-popup">
+  <header class="clbr-summary">
+    <span class="clbr-symbol" aria-hidden="true"><clbr-icon id="speaker" name="volume-2"></clbr-icon></span>
+    <div><h1>Sound</h1><p id="where"></p></div>
+  </header>
+  <div id="reading"><label for="volume">Volume</label><output id="figure" for="volume">–</output></div>
+  <div id="row">
+    <div id="wave" aria-hidden="true"></div>
+    <input id="volume" type="range" min="0" max="100" step="1" value="0" disabled>
+  </div>
+  <label id="quiet">Mute<input id="muted" type="checkbox" role="switch" disabled></label>
+  <p id="trouble" role="alert" hidden></p>
 </main>
 <script type="module" src="popup.js"></script>

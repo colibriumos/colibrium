@@ -4,21 +4,25 @@
 <title>Bar</title>
 <link rel="stylesheet" href="/desktop.css">
 <link rel="stylesheet" href="app.css">
-<main>
+<main class="clbr-bar">
   <div class="piece">
+    <clbr-icon id="desks" aria-hidden="true"></clbr-icon>
     <ol id="workspaces" aria-label="Workspaces"></ol>
     <ul class="items" data-section="left"></ul>
   </div>
-  <div class="piece" id="middle">
-    <button id="home" type="button" aria-label="Open the launcher"><img src="logo.png" alt=""></button>
+  <div class="piece home" id="middle">
+    <button id="home" type="button" aria-label="Open the launcher"><img src="/colibrium.png" alt=""></button>
   </div>
   <div id="after">
     <div class="piece"><ul class="items" data-section="center"></ul></div>
     <div class="piece">
       <ul class="items" data-section="right"></ul>
-      <button id="awake" type="button" aria-pressed="false" aria-label="Keep the computer awake" hidden><clbr-icon></clbr-icon></button>
-      <time id="clock"></time>
+      <button id="awake" title="Keep awake" type="button" aria-pressed="false" aria-label="Keep the computer awake" hidden><clbr-icon></clbr-icon></button>
     </div>
+    <div class="piece calendar" id="calendar">
+      <button id="date" type="button" disabled><clbr-icon aria-hidden="true"></clbr-icon><time id="clock"></time></button>
+    </div>
+    <ul class="piece items" id="drawer" data-section="end"></ul>
   </div>
 </main>
 <script type="module" src="app.js"></script>

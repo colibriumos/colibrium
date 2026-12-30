@@ -1,28 +1,32 @@
+import "/kit.js";
 import { displays, watch } from "/desktop.js";
 import { around, beside, dropped, shape } from "./layout.js";
 
 // The same page is the app's tile and the card under its item in the bar.
 document.querySelector("main").innerHTML = `
-  <div id="which"><h2 id="title"></h2><p id="facts"></p></div>
+  <div id="which" class="clbr-summary">
+    <span class="clbr-symbol" aria-hidden="true"><clbr-icon name="monitor"></clbr-icon></span>
+    <div><h2 id="title"></h2><p id="facts"></p></div>
+  </div>
   <section id="layout" hidden>
     <div id="stage" role="group" aria-label="Monitors as they sit beside each other"></div>
     <small>Pick a monitor to set it. Drag it, or use the arrow keys, to move it beside another.</small>
   </section>
   <section>
-    <p><label for="brightness">Brightness</label><output id="bright" for="brightness">–</output></p>
+    <p><label for="brightness"><clbr-icon name="sun"></clbr-icon> Brightness</label><output id="bright" for="brightness">–</output></p>
     <input id="brightness" type="range" min="0" max="100" step="1" disabled>
     <small id="fixed" hidden>This monitor does not take its brightness from the computer. Use its own buttons.</small>
   </section>
   <section>
-    <p><label for="text">Text size</label><output id="sized" for="text">–</output></p>
+    <p><label for="text"><clbr-icon name="type"></clbr-icon> Text size</label><output id="sized" for="text">–</output></p>
     <input id="text" type="range" min="80" max="150" step="5" disabled>
   </section>
   <section>
-    <p><span id="scale-name">Scale</span><output id="scaled"></output></p>
+    <p><span id="scale-name"><clbr-icon name="scaling"></clbr-icon> Scale</span><output id="scaled"></output></p>
     <div id="scales" class="choice" role="group" aria-labelledby="scale-name"></div>
   </section>
   <section>
-    <p><span id="rate-name">Refresh rate</span><output id="paced"></output></p>
+    <p><span id="rate-name"><clbr-icon name="activity"></clbr-icon> Refresh rate</span><output id="paced"></output></p>
     <div id="rates" class="choice" role="group" aria-labelledby="rate-name"></div>
   </section>
   <p id="trouble" role="alert" hidden></p>
@@ -149,8 +153,8 @@ function draw() {
   for (const part of document.querySelectorAll("main > section, #trial")) part.hidden = !shown;
   get("title").textContent = shown ? shown.title : stopped ? "Display" : "No monitor";
   if (!shown) return void (get("facts").textContent = stopped ? "" : "The desktop could not read its monitors.");
-  const sharp = shown.ppi ? `, ${shown.ppi} pixels to the inch` : "";
-  get("facts").textContent = `${shown.width} × ${shown.height} at ${tidy(shown.rate)} Hz${sharp}`;
+  const sharp = shown.ppi ? ` · ${shown.ppi} ppi` : "";
+  get("facts").textContent = `${shown.width} × ${shown.height} · ${tidy(shown.rate)} Hz${sharp}`;
 
   // With more than one, the drawing of them is also where one is picked.
   const several = now.monitors.length > 1;

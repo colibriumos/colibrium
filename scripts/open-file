@@ -1,0 +1,13 @@
+#!/bin/sh
+# open-file <app> <file> asks the desktop to open a file in one of its own
+# apps. The system's list of programs runs this for an app that opens
+# files, so the file manager and xdg-open reach it like any program.
+# It only asks: a program inside the desktop's wrapper can run this too,
+# and the desktop decides whether that app is given that file.
+set -eu
+app=${1:?expected an app}
+file=${2:?expected a file}
+case $file in file://*) file=${file#file://} ;; esac
+file=$(realpath -- "$file")
+exec busctl --user --timeout=10 call dev.colibrium.Open /dev/colibrium/Open \
+    dev.colibrium.Open File ss "$app" "$file"

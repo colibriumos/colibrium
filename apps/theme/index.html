@@ -6,7 +6,11 @@
 <link rel="stylesheet" href="app.css">
 <main>
   <ul id="row" role="listbox" aria-label="Themes" tabindex="0"></ul>
-  <p id="name" aria-live="polite"></p>
+  <nav class="clbr-pager" aria-label="Browse themes" hidden>
+    <button id="previous" aria-label="Previous theme"><clbr-icon></clbr-icon></button>
+    <p id="name" aria-live="polite"></p>
+    <button id="next" aria-label="Next theme"><clbr-icon></clbr-icon></button>
+  </nav>
   <p id="about"></p>
   <p id="note"></p>
   <p id="said" role="status" hidden></p>
@@ -14,28 +18,35 @@
 <!-- One theme, drawn small with the desktop's own controls. The page fills in the theme's values round it. -->
 <template id="scene">
   <div class="scene" inert aria-hidden="true">
-    <div class="bar">
-      <div class="strip left"><b class="on">1</b><b>2</b><b>3</b></div>
-      <div class="strip mid"><i></i></div>
-      <div class="strip right"><span>50%</span><i></i><span>Sun, Dec 27</span><span>11:14 PM</span></div>
+    <div class="clbr-bar">
+      <div class="piece desks"><clbr-icon></clbr-icon><b class="workspace" aria-current="true">1</b><b class="workspace">2</b><b class="workspace">3</b></div>
+      <div class="piece home"><img src="/colibrium.png" alt=""></div>
+      <div class="status">
+        <div class="piece tools"><clbr-icon></clbr-icon><clbr-icon></clbr-icon><clbr-icon></clbr-icon><clbr-icon></clbr-icon></div>
+        <div class="piece calendar">11:14 PM</div>
+        <div class="piece drawer"><clbr-icon></clbr-icon></div>
+      </div>
     </div>
     <div class="tile">
-      <div class="side"><span>Wi-Fi</span><span class="on">Sound</span><span>Display</span><span>Background</span></div>
+      <div class="side"><span>Wi-Fi</span><span>Sound</span><span class="on">Display</span><span>Background</span></div>
       <div class="main">
-        <h2>Sound</h2>
+        <h2>Display</h2>
         <ul class="rows">
-          <li><span>Volume</span><input type="range" value="62" tabindex="-1"></li>
-          <li><span>Mute</span><input type="checkbox" role="switch" tabindex="-1"></li>
-          <li><span>Play a sound when it changes</span><input type="checkbox" role="switch" checked tabindex="-1"></li>
+          <li><span>Brightness</span><input type="range" value="70" tabindex="-1"></li>
+          <li><span>Night light</span><input type="checkbox" role="switch" tabindex="-1"></li>
+          <li><span>Auto dim</span><input type="checkbox" role="switch" checked tabindex="-1"></li>
         </ul>
-        <div class="acts"><button class="primary" tabindex="-1">Test the speakers</button><button tabindex="-1">Reset</button></div>
+        <div class="acts"><button class="primary" tabindex="-1">Apply</button><button tabindex="-1">Reset</button></div>
       </div>
     </div>
     <div class="card glass">
-      <h3>Weather asks to do these things</h3>
-      <p><span>Show a line of text in the bar</span><input type="checkbox" role="switch" checked tabindex="-1"></p>
-      <p><span>Send you notices</span><input type="checkbox" role="switch" tabindex="-1"></p>
-      <div class="acts"><button tabindex="-1">Don't allow</button><button class="primary" tabindex="-1">Allow</button></div>
+      <div class="clbr-summary">
+        <span class="clbr-symbol"><clbr-icon></clbr-icon></span>
+        <div><h2>Sound</h2><p>Speakers</p></div>
+      </div>
+      <label>Volume <strong>62%</strong></label>
+      <input type="range" value="62" tabindex="-1">
+      <label>Mute <input type="checkbox" role="switch" tabindex="-1"></label>
     </div>
   </div>
 </template>

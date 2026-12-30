@@ -1,0 +1,9 @@
+{
+  "name": "Editor",
+  "icon": "file-pen-line",
+  "about": "Opens a file of text and saves what you change",
+  "words": ["text", "edit", "editor", "code", "notes", "write", "file", "txt", "markdown", "json", "config", "script"],
+  "opens": ["text/plain"],
+  "edits": ["text/plain"],
+  "styles": "inline"
+}

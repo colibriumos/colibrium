@@ -77,6 +77,35 @@
       </clbr-empty>
     </clbr-page>
 
+    <clbr-page name="Split view" id="sample">
+      <clbr-toolbar>
+        <clbr-tabs aria-label="Collection">
+          <button aria-pressed="true">All</button>
+          <button aria-pressed="false">Favorites</button>
+        </clbr-tabs>
+        <clbr-search>
+          <clbr-icon name="search"></clbr-icon>
+          <input type="search" aria-label="Filter the sample" placeholder="Filter the sample">
+        </clbr-search>
+      </clbr-toolbar>
+      <clbr-split>
+        <clbr-list act label="Pictures">
+          <clbr-row label="Aurora" value="Aurora" detail="Mountains" data-favorite></clbr-row>
+          <clbr-row label="Sanctuary" value="Sanctuary" detail="Forest"></clbr-row>
+          <clbr-row label="Afterglow" value="Afterglow" detail="Coast" data-favorite></clbr-row>
+        </clbr-list>
+      </clbr-split>
+      <template>
+        <aside slot="detail">
+          <button data-close>Close</button>
+          <clbr-details><dl>
+            <div><dt>Picture</dt><dd></dd></div>
+            <div><dt>Resolution</dt><dd>3840 × 2160</dd></div>
+          </dl></clbr-details>
+        </aside>
+      </template>
+    </clbr-page>
+
     <clbr-page name="Questions and menus">
       <clbr-list>
         <clbr-row label="A question stops the app until it is answered"><button type="button" id="ask">Delete 3 photos…</button></clbr-row>

@@ -2,6 +2,7 @@
 // or removes it. The desktop asks for the password. This app never sees it.
 // Built with Lit, which the desktop serves at /lit.js.
 import { LitElement, html, css, nothing } from "/lit.js";
+import "/kit.js";
 import { packages, watch } from "/desktop.js";
 
 /** An app's picture, or its first letter when the catalog has none. */
@@ -27,8 +28,15 @@ class Icon extends LitElement {
 }
 customElements.define("software-icon", Icon);
 
-/** How many packages that are not apps show under the apps before the rest are asked for. */
-const FEW = 6;
+// Editorial choices only. Names, icons and availability come from the local catalog.
+const collections = {
+  "": ["firefox", "vlc", "thunderbird", "krita", "signal-desktop", "kdenlive"],
+  Illustration: ["krita", "inkscape", "gimp", "mypaint"],
+  Internet: ["firefox", "chromium", "thunderbird", "falkon", "qutebrowser", "epiphany"],
+  Video: ["vlc", "kdenlive", "obs-studio", "mpv", "handbrake"],
+  Audio: ["audacity", "ardour", "easyeffects", "rhythmbox"],
+  Graphics: ["krita", "inkscape", "blender", "gimp", "darktable"],
+};
 
 /** What each step of a change is called while the person waits. */
 const STEPS = {
@@ -57,7 +65,7 @@ class View extends LitElement {
   static properties = {
     place: {}, query: {},
     rows: { state: true }, state: { state: true }, trouble: { state: true },
-    chosen: { state: true }, detail: { state: true }, all: { state: true },
+    chosen: { state: true }, detail: { state: true }, scope: { state: true }, collection: { state: true },
     doing: { state: true }, said: { state: true }, pace: { state: true },
     others: { state: true }, otherState: { state: true }, otherTrouble: { state: true },
   };
@@ -65,10 +73,8 @@ class View extends LitElement {
 
   constructor() {
     super();
-    Object.assign(this, { place: "find", query: "", rows: [], state: "idle", trouble: "", chosen: null, detail: null, all: false, doing: null, said: null, pace: null, others: [], otherState: "idle", otherTrouble: "" });
+    Object.assign(this, { place: "find", query: "", rows: [], state: "idle", trouble: "", chosen: null, detail: null, scope: "apps", collection: "", doing: null, said: null, pace: null, others: [], otherState: "idle", otherTrouble: "" });
     this.turn = 0;
-    // The desktop reads its list of software now, so the first search does not wait for it.
-    packages.search("").catch(() => {});
   }
 
   connectedCallback() {
@@ -80,6 +86,8 @@ class View extends LitElement {
     super.disconnectedCallback();
     this.unwatch?.();
     clearInterval(this.counting);
+    clearTimeout(this.waiting);
+    this.turn++;
   }
 
   /**
@@ -101,9 +109,14 @@ class View extends LitElement {
       .catch(() => { /* The pane keeps what it had. */ });
   }
 
-  updated(changed) {
-    if (changed.has("place") || changed.has("query")) { this.all = false; this.look(); }
-    this.classList.toggle("open", this.shown() !== undefined);
+  willUpdate(changed) {
+    if (changed.has("place") || changed.has("query") || changed.has("collection")) {
+      this.switchTo("apps");
+      this.rows = [];
+      this.others = [];
+      this.look();
+      this.closest("main")?.scrollTo(0, 0);
+    }
   }
 
   /** Asks the desktop again. Only the newest answer is kept. */
@@ -112,17 +125,15 @@ class View extends LitElement {
     clearTimeout(this.waiting);
     if (this.place !== "find" || words.length < 2) Object.assign(this, { others: [], otherState: "idle" });
     else {
-      // The community's packages are asked for once the typing has stopped, since each search there
-      // leaves the computer. Until the answer comes, what was found before is narrowed to the new words.
-      const each = words.split(/\s+/);
-      const has = row => each.every(word => `${row.package} ${row.about}`.toLowerCase().includes(word));
-      Object.assign(this, { others: this.others.filter(has), otherState: "looking" });
+      // Only send the query once typing has stopped.
+      if (!this.others.length) this.otherState = "looking";
       this.waiting = setTimeout(() => this.community(words, turn), 350);
     }
-    if (this.place === "find" && !words) return this.show([], "idle");
-    if (this.state !== "ready") this.state = "looking";
+    if (!this.rows.length) this.state = "looking";
+
     try {
-      let rows = this.place === "find" ? await packages.search(words) : await packages.installed();
+      let rows = this.place === "have" ? await packages.installed()
+        : words ? await packages.search(words) : await packages.lookup(collections[this.collection]);
       if (turn !== this.turn) return;
       if (this.place === "have" && words) {
         const has = row => `${row.name}\n${row.package}\n${row.about}`.toLowerCase().includes(words);
@@ -141,15 +152,19 @@ class View extends LitElement {
       const found = await packages.community(words);
       if (turn !== this.turn) return;
       Object.assign(this, { others: found, otherState: "ready" });
+      if (this.chosen && !this.shown()) this.close();
     } catch (error) {
-      if (turn === this.turn) Object.assign(this, { others: [], otherState: "trouble", otherTrouble: error.message });
+      if (turn !== this.turn) return;
+      Object.assign(this, { others: [], otherState: "trouble", otherTrouble: error.message });
+      if (this.scope === "community") this.close();
     }
   }
 
   show(rows, state, trouble = "") {
     Object.assign(this, { rows, state, trouble });
-    const apps = rows.filter(row => row.app).length;
-    this.dispatchEvent(new CustomEvent("found", { detail: state === "ready" ? [apps, rows.length - apps] : null }));
+    if (this.chosen && !this.shown()) this.close();
+    if (state === "ready" && !this.collection && !this.chosen && this.scope === "apps"
+        && rows.length && !rows.some(row => row.app)) this.scope = "packages";
   }
 
   /** The community's packages that are not already among Arch Linux's or the installed ones above. */
@@ -204,63 +219,77 @@ class View extends LitElement {
   }
 
   close() {
-    const from = this.querySelector(".row[aria-pressed=true]");
-    Object.assign(this, { chosen: null, detail: null });
-    from?.focus();
+    this.chosen = this.detail = null;
   }
 
-  /** Up and down move through the rows. Escape closes the pane. */
   keys(event) {
-    if (event.key === "Escape" && this.chosen) return this.close();
     const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
-    if (!step) return;
+    if (!step || !event.target.matches(".row")) return;
     const rows = [...this.querySelectorAll(".row")];
-    const next = rows[rows.indexOf(document.activeElement) + step];
-    if (next) { event.preventDefault(); next.focus(); }
+    const next = rows[rows.indexOf(event.target) + step];
+    if (next) {
+      event.preventDefault();
+      next.focus();
+      if (this.chosen) next.click();
+    }
   }
 
   render() {
     const apps = this.rows.filter(row => row.app), rest = this.rows.filter(row => !row.app);
-    const finding = this.place === "find";
+    const searching = this.place === "find" && this.query.trim().length >= 2;
+    const tabs = [["apps", "Apps", apps.length], ["packages", "Packages", rest.length]];
+    if (searching) tabs.push(["community", "Community", null]);
+    const home = this.place === "find" && !this.query.trim() && !this.collection;
+    const list = this.collection || home ? this.rows : this.scope === "apps" ? apps : rest;
+    const title = home ? "Everyday essentials" : this.collection || (this.scope === "apps" ? "Apps" : "Packages");
     return html`
-      <section class="list" aria-busy=${this.state === "looking"} @keydown=${this.keys}>
-        ${this.says()}
-        ${this.group("Apps", apps)}
-        ${this.group(finding ? "Other packages" : "Packages you asked for", rest, finding && apps.length ? FEW : Infinity)}
-        ${this.community_group()}
-      </section>
-      ${this.pane()}`;
+      <clbr-split @dismiss=${this.close}>
+        <section class="list" aria-busy=${this.state === "looking"} @keydown=${this.keys}>
+          ${home ? this.explore() : this.collection ? html`
+            <button class="plain" @click=${() => this.collection = ""}><clbr-icon name="arrow-left"></clbr-icon> Explore</button>` : html`
+            <clbr-tabs aria-label="Results">
+              ${tabs.map(([id, label, count]) => html`
+                <button aria-pressed=${this.scope === id} @click=${() => this.switchTo(id)}>
+                  ${label}${count == null ? "" : " " + count + (count >= 40 && this.place === "find" ? "+" : "")}
+                </button>`)}
+            </clbr-tabs>`}
+          ${this.scope === "community" ? this.community_group()
+            : this.state === "trouble" ? html`<p role="alert">${this.trouble}</p>`
+            : this.state === "looking" ? html`<p role="status">Reading the list of software…</p>`
+            : list.length ? this.group(title, list)
+            : html`<clbr-empty label=${"No " + title.toLowerCase() + " found"}
+                detail=${searching ? "Try another search or check Community." : "Try a different search."}></clbr-empty>`}
+        </section>
+        ${this.pane()}
+      </clbr-split>`;
   }
 
-  says() {
-    const words = this.query.trim();
-    if (this.state === "trouble") return html`<p class="says" role="alert">${this.trouble}</p>`;
-    if (this.state === "looking" && !this.rows.length) return html`<p class="says">Reading the list of software…</p>`;
-    if (this.state === "idle") return html`
-      <div class="says">
-        <h2>What do you need?</h2>
-        <p>Type a name, or what it is for: browser, video, pdf.</p>
-      </div>`;
-    const finding = this.place === "find";
-    // While the community's packages are still being looked through, or have some, it is too soon to say.
-    if (finding && (this.otherState === "looking" || this.extra().length)) return nothing;
-    if (this.state === "ready" && !this.rows.length) return html`
-      <div class="says">
-        <h2>Nothing matches “${words}”</h2>
-        <p>${!finding ? "Nothing on this computer has that in its name."
-          : this.otherState === "ready" ? "Not in Arch Linux's own packages, and not in the community's."
-          : "Not in Arch Linux's own packages."}</p>
-      </div>`;
-    return nothing;
+  explore() {
+    const categories = [["Internet", "globe"], ["Video", "clapperboard"], ["Audio", "audio-lines"], ["Graphics", "palette"]];
+    return html`<div class="explore">
+      <button class="feature" @click=${() => this.collection = "Illustration"}>
+        <span><clbr-icon name="brush"></clbr-icon> Creative tools</span>
+        <strong>Draw, paint<br>and illustrate</strong>
+        Explore the collection <clbr-icon name="arrow-right"></clbr-icon>
+      </button>
+      <h2>Categories</h2>
+      <div class="categories">${categories.map(([name, icon]) => html`
+        <button @click=${() => this.collection = name}><clbr-icon name=${icon}></clbr-icon> ${name}</button>`)}</div>
+    </div>`;
+  }
+
+  switchTo(scope) {
+    this.scope = scope;
+    this.chosen = this.detail = null;
   }
 
   /** What the community's packages have, under what Arch Linux itself has. */
   community_group() {
     if (this.place !== "find" || this.otherState === "idle") return nothing;
     const title = html`<h3>Community builds</h3>`, others = this.extra();
-    if (this.otherState === "looking" && !others.length) return html`${title}<p class="scope">Looking in the community's packages…</p>`;
+    if (this.otherState === "looking") return html`${title}<p class="scope">Looking in the community's packages…</p>`;
     if (this.otherState === "trouble") return html`${title}<p class="scope" role="alert">${this.otherTrouble}</p>`;
-    if (!others.length) return this.rows.length ? html`${title}<p class="scope">The community has nothing more for this.</p>` : nothing;
+    if (!others.length) return html`${title}<p class="scope">No community builds found.</p>`;
     const some = (count, one, many) => `${count.toLocaleString()} ${count === 1 ? one : many}`;
     return html`
       ${title}
@@ -275,20 +304,16 @@ class View extends LitElement {
       </ul>`;
   }
 
-  /** A titled list. Past `few` rows the rest wait behind a button. */
-  group(title, rows, few = Infinity) {
-    if (!rows.length) return nothing;
-    const held = this.all || rows.length <= few + 2 ? 0 : rows.length - few;
+  group(title, rows) {
     return html`
       <h3>${title}</h3>
-      <ul class="rows">${rows.slice(0, held ? few : rows.length).map(row => html`
+      <ul class="rows">${rows.map(row => html`
         <li><button type="button" class="row" aria-pressed=${row.package === this.chosen} @click=${() => this.choose(row)}>
           <software-icon .package=${row.package} .name=${row.name} .has=${row.icon}></software-icon>
           <span class="what"><strong>${row.name}</strong><span>${row.about}</span></span>
           ${row.app ? html`<span class="who">${row.maker ?? row.package}</span>` : nothing}
           ${row.installed ? html`<span class="mark ${row.newer ? "newer" : ""}">${row.newer ? "Update ready" : "Installed"}</span>` : nothing}
         </button></li>`)}
-        ${held ? html`<li><button type="button" class="row more" @click=${() => this.all = true}>Show ${held} more</button></li>` : nothing}
       </ul>`;
   }
 
@@ -299,8 +324,8 @@ class View extends LitElement {
     const years = row.added ? Math.floor((Date.now() / 1000 - row.added) / 31557600) : 0;
     const age = row.added ? `${when(row.added)}${years >= 1 ? `, ${years} ${years === 1 ? "year" : "years"} ago` : ""}` : "";
     return html`
-      <aside class="pane" aria-label=${row.name} @keydown=${this.keys}>
-        <button type="button" class="plain" @click=${this.close}>Close</button>
+      <aside slot="detail" class="pane" aria-label=${row.name}>
+        <button type="button" class="plain" data-close aria-label="Close details"><clbr-icon name="x"></clbr-icon></button>
         <software-icon large .package=${row.package} .name=${row.name} .has=${row.icon}></software-icon>
         <h2>${row.name}</h2>
         <p class="by">a community build</p>
@@ -309,7 +334,7 @@ class View extends LitElement {
           computer. Arch Linux does not check it. Look at who keeps it, how many people vouch for it and
           how long it has been there.</p>
         ${this.act(row)}
-        <dl>
+        <clbr-details><dl>
           ${fact("Package", row.package)}
           ${fact("Version", row.version)}
           ${fact("From", "The AUR, the community's packages")}
@@ -320,7 +345,7 @@ class View extends LitElement {
           ${fact("Out of date", row.flagged ? `Marked so on ${when(row.flagged)}` : "")}
           ${fact("Website", row.site)}
           ${fact("Its page", row.page)}
-        </dl>
+        </dl></clbr-details>
       </aside>`;
   }
 
@@ -333,15 +358,15 @@ class View extends LitElement {
     const version = more.have && more.have !== row.version ? `${row.version}. You have ${more.have}` : row.version;
     const size = more.size && `${more.size} installed${more.download ? `, ${more.download} to download` : ""}`;
     return html`
-      <aside class="pane" aria-label=${row.name} @keydown=${this.keys}>
-        <button type="button" class="plain" @click=${this.close}>Close</button>
+      <aside slot="detail" class="pane" aria-label=${row.name}>
+        <button type="button" class="plain" data-close aria-label="Close details"><clbr-icon name="x"></clbr-icon></button>
         <software-icon large .package=${row.package} .name=${row.name} .has=${row.icon}></software-icon>
         <h2>${row.name}</h2>
         ${row.maker ? html`<p class="by">by ${row.maker}</p>` : nothing}
         <p class="about">${row.about}</p>
         <p class="mark ${row.newer ? "newer" : ""}">${row.installed ? (row.newer ? "Installed, with an update ready" : "Installed") : nothing}</p>
         ${this.act(row)}
-        <dl>
+        <clbr-details><dl>
           ${fact("Package", row.package)}
           ${fact("Version", version)}
           ${fact("From", row.repo === "community"
@@ -352,7 +377,7 @@ class View extends LitElement {
           ${fact("Licence", more.license)}
           ${fact("Website", more.site)}
           ${fact("Packaged by", more.packager && `${more.packager}${more.built ? `, ${day(more.built)}` : ""}`)}
-        </dl>
+        </dl></clbr-details>
         ${more.failed ? html`<p role="alert">${more.failed}</p>` : nothing}
         ${(more.text ?? "").split("\n").filter(Boolean).map(line => html`<p class="text">${line}</p>`)}
       </aside>`;
@@ -400,33 +425,33 @@ class View extends LitElement {
 customElements.define("software-view", View);
 
 const view = document.querySelector("software-view");
-const query = document.querySelector("#query"), count = document.querySelector("#count");
-const places = [...document.querySelectorAll("nav [data-place]")];
+const query = document.querySelector("#query");
+const places = [...document.querySelectorAll("clbr-tabs [data-place]")];
 
 let typing = 0;
 query.addEventListener("input", () => {
   clearTimeout(typing);
-  typing = setTimeout(() => view.query = query.value, 110);
+  view.close();
+  typing = setTimeout(() => Object.assign(view, { query: query.value, collection: "" }), 110);
 });
 // Down from the field goes into the results.
 query.addEventListener("keydown", event => {
+  if (event.key === "Escape" && view.chosen) {
+    event.preventDefault();
+    return view.close();
+  }
   if (event.key !== "ArrowDown") return;
   event.preventDefault();
   view.querySelector(".row")?.focus();
 });
 // Coming back to the window tries again what was refused or failed.
 addEventListener("focus", () => view.again());
-view.addEventListener("found", event => {
-  if (!event.detail) return count.textContent = "";
-  const some = (many, one, more) => many ? `${many}${many >= 40 ? " or more" : ""} ${many === 1 ? one : more}` : "";
-  const [apps, rest] = event.detail;
-  count.textContent = [some(apps, "app", "apps"), some(rest, "package", "packages")].filter(Boolean).join(", ");
-});
 for (const place of places) place.addEventListener("click", () => {
-  for (const each of places) each === place ? each.setAttribute("aria-current", "page") : each.removeAttribute("aria-current");
-  const finding = place.dataset.place === "find";
-  query.placeholder = finding ? "Search apps and packages" : "Filter what is on this computer";
+  clearTimeout(typing);
+  for (const each of places) each.ariaPressed = String(each === place);
+  query.placeholder = place.dataset.place === "find" ? "Search apps and packages" : "Filter installed software";
   query.value = "";
-  Object.assign(view, { place: place.dataset.place, query: "" });
+  view.switchTo("apps");
+  Object.assign(view, { place: place.dataset.place, query: "", collection: "" });
   query.focus();
 });

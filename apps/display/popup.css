@@ -1,5 +1,0 @@
-/* The card under the item in the bar. The desktop draws its glass and
-   hangs it there. It is this wide, and as tall as what it holds. */
-body > main { width: 24.5rem; overflow: hidden auto; }
-/* On glass the stage and the choices are a shade of the glass, not a solid card. */
-#stage { background: var(--fill); }

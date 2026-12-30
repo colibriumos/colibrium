@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Right drawer</title>
+<link rel="stylesheet" href="/desktop.css">
+<link rel="stylesheet" href="app.css">
+<main aria-label="Right drawer">
+  <header>
+    <clbr-tabs aria-label="Drawer view">
+      <button aria-controls="notifications" aria-pressed="true" title="Notifications">
+        <clbr-icon name="bell"></clbr-icon><span>Notifications</span>
+      </button>
+    </clbr-tabs>
+    <button class="plain" id="add" title="Add a program" aria-label="Add a program"><clbr-icon name="plus"></clbr-icon></button>
+  </header>
+  <section id="notifications" aria-label="Notifications">
+    <div class="tools" hidden>
+      <clbr-tabs aria-label="Show notifications">
+        <button id="recent" aria-pressed="true">Recent</button>
+        <button id="unread" aria-pressed="false">Unread <span id="count"></span></button>
+      </clbr-tabs>
+      <div class="actions">
+        <button class="plain" id="read" title="Mark all as read" aria-label="Mark all as read"><clbr-icon name="check-check"></clbr-icon></button>
+        <button class="plain" id="clear" title="Clear notifications" aria-label="Clear notifications"><clbr-icon name="trash-2"></clbr-icon></button>
+      </div>
+    </div>
+    <div id="feed" hidden></div>
+    <div id="empty" role="status" hidden>
+      <clbr-icon></clbr-icon>
+      <h2></h2>
+      <p></p>
+      <button hidden>Try again</button>
+    </div>
+  </section>
+  <section id="sidebar" hidden>
+    <div id="slot">
+      <div id="cover" hidden>
+        <div id="program" role="status">
+          <img alt="">
+          <h2></h2>
+          <p></p>
+          <button class="primary"></button>
+        </div>
+      </div>
+    </div>
+    <footer hidden>
+      <span role="status"></span>
+      <button hidden>New session</button>
+      <span class="keys">Ctrl ⇧ C / V   Copy / Paste</span>
+    </footer>
+  </section>
+</main>
+<dialog id="picker" aria-labelledby="picker-title">
+  <h2 id="picker-title">Add a program</h2>
+  <p>It shows under the tabs and keeps running when you switch away.</p>
+  <clbr-list act label=""></clbr-list>
+  <form method="dialog"><button>Cancel</button></form>
+</dialog>
+<div id="tabmenu" popover="manual">
+  <button class="plain">Remove from sidebar</button>
+</div>
+<template id="group">
+  <article>
+    <div class="sender">
+      <clbr-mark></clbr-mark><strong dir="auto"></strong>
+      <button class="plain"><span></span><clbr-icon name="chevron-down"></clbr-icon></button>
+    </div>
+  </article>
+</template>
+<template id="notice">
+  <div class="notice">
+    <div class="meta">
+      <clbr-icon name="pin" aria-label="Pinned" hidden></clbr-icon>
+      <time></time>
+      <button class="plain toggle"><clbr-icon></clbr-icon></button>
+      <button class="plain dismiss" title="Clear notification" aria-label="Clear notification"><clbr-icon name="x"></clbr-icon></button>
+    </div>
+    <button class="message">
+      <strong dir="auto"></strong>
+      <span dir="auto"></span>
+    </button>
+  </div>
+</template>
+<script type="module" src="app.js"></script>

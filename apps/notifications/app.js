@@ -5,25 +5,36 @@ const [STAY, MOST] = [6000, 4];
 const [list, shown] = [document.getElementById("notes"), new Map()];
 const dismiss = id => notifications.dismiss(id).catch(() => {});
 
-function show({ id, name, title, body, stays }) {
+const clock = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit" });
+
+function show({ id, name, title, body, time, stays }) {
   const item = document.getElementById("note").content.firstElementChild.cloneNode(true);
-  const [from, head, text] = item.querySelector("article").children;
-  [from.textContent, head.textContent, text.textContent] = [name, title, body];
+  const stamp = item.querySelector("time");
+  const text = item.querySelector("p");
+  item.querySelector("small").textContent = name;
+  item.querySelector("strong").textContent = title;
+  text.textContent = body;
   text.hidden = !body;
-  // Its time stands still while the pointer rests on it. The line along
-  // its bottom shows what is left, a step each second.
-  let [left, since, timer, ticks] = [STAY, 0, 0, 0];
-  const draw = () => item.style.setProperty("--left", Math.max(0, left - (performance.now() - since)) / STAY);
-  const rest = () => { clearTimeout(timer); clearInterval(ticks); left -= performance.now() - since; };
-  // One that stays is for something still going on: the desktop takes it
-  // away when that is over, and a click still does.
+  const sent = new Date(time);
+  if (Number.isFinite(sent.getTime())) {
+    stamp.dateTime = sent.toISOString();
+    stamp.textContent = clock.format(sent);
+  } else stamp.hidden = true;
   item.toggleAttribute("data-stays", !!stays);
+
+  // A single timeout runs only while the pointer is off the card.
+  // A pinned notification stays until the desktop or the person dismisses it.
+  let left = STAY, since, timer;
+  const rest = () => {
+    if (!timer) return;
+    clearTimeout(timer);
+    timer = undefined;
+    left -= performance.now() - since;
+  };
   const run = () => {
-    // The pointer may leave one that has already gone.
-    if (!shown.has(id) || stays) return;
+    if (timer || stays || !shown.has(id)) return;
     since = performance.now();
-    timer = setTimeout(dismiss, left, id);
-    ticks = setInterval(draw, 1000);
+    timer = setTimeout(() => notifications.expire(id).catch(() => {}), left);
   };
   item.addEventListener("pointerenter", rest);
   item.addEventListener("pointerleave", run);
@@ -41,8 +52,7 @@ function retire(id) {
   setTimeout(() => item.remove(), 400);
 }
 
-// The desktop keeps the notifications. This app only shows them, oldest
-// first, and dismisses each when its time is up or it is clicked.
+// Prepend the oldest waiting notes first so the newest is on top.
 watch("notifications", notes => {
   const kept = new Set(notes.map(note => note.id));
   for (const id of [...shown.keys()]) if (!kept.has(id)) retire(id);

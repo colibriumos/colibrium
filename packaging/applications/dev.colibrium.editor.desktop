@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Editor
+Exec=/usr/lib/colibrium/open-file editor %f
+NoDisplay=true
+Terminal=false
+MimeType=text/plain;text/markdown;text/x-readme;text/x-log;text/csv;text/tab-separated-values;application/json;application/xml;text/xml;application/toml;application/yaml;application/x-yaml;application/x-desktop;text/x-systemd-unit;text/css;text/x-scss;text/javascript;application/javascript;text/x-python;text/x-python3;text/x-shellscript;application/x-shellscript;text/x-csrc;text/x-chdr;text/x-c++src;text/x-c++hdr;text/rust;text/x-go;text/x-java;text/x-kotlin;text/x-csharp;text/x-scala;text/x-lua;text/x-haskell;text/x-elixir;text/julia;text/x-nix;application/x-php;application/x-ruby;application/x-perl;application/sql;application/x-bat;text/x-patch;text/x-makefile;text/x-cmake;text/x-meson;text/x-dockerfile;text/x-tex;text/x-rst;text/x-awk;text/x-sed;text/x-gradle;

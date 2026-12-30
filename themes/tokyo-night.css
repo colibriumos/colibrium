@@ -1,0 +1,59 @@
+/* A floating dock in midnight blue, violet shadows and soft pools of moonlight. */
+:root {
+  --ground: #161824;
+  --ink: #d7e2ff;
+  --quiet: #a6b4db;
+  --accent: #82aaff;
+  --on-accent: #11172b;
+  --glint: #bb9af7;
+  --good: #9ece6a;
+  --warn: #e0af68;
+  --danger: #ff859e;
+  --line: #394564;
+  --raised: #272f49;
+  --fill: #323d5e;
+  --fill-bright: #46557c;
+  --pick: #374779;
+
+  --round: 14px;
+  --round-large: 18px;
+  --round-panel: 12px;
+  --round-knob: 1rem;
+  --glass-blur: 0px;
+  --glass-tint: var(--ground);
+  --glass-edge: #454e79;
+  --glass: radial-gradient(42rem 24rem at 95% 0%, #34315a, transparent 84%), linear-gradient(145deg, #212842, var(--glass-tint) 76%);
+  --glass-side: #171a2c;
+  --glass-shade: 0 .8rem 2rem rgb(4 7 33 / .57);
+  --strong: 580;
+  --heading-ink: #c7b1ff;
+  --tab-round: var(--round);
+  --tab-fill: var(--selected);
+  --tab-edge: inset 0 0 0 1px var(--glass-edge);
+  --art-tint: #191e40;
+  --art-blend: screen;
+  --art-label: var(--glint);
+  --panel-summary: radial-gradient(8rem 7rem at 0% 100%, #354e79, transparent), linear-gradient(115deg, #252e54, #423565);
+  --panel-selected: #303d63;
+  --panel-mark: 2.8rem;
+  --panel-track: .52rem;
+  --panel-scale: .87 .9;
+  --duration-normal: .4s;
+  --glow: 0 0 .85rem rgb(122 162 247 / .25);
+
+  --bar-width: min(96%, 72rem);
+  --bar-inset: 6px;
+  --bar-band-round: 2rem;
+  --bar-band: radial-gradient(ellipse 24rem 6rem at 48% 0%, #3a3866, transparent), #1c2137;
+  --bar-band-edge: inset 0 0 0 1px #59649b;
+  --bar-apart: .75rem;
+  --bar-room: 4px 8px;
+  --bar-round: 2rem;
+  --bar-edge: none;
+  --bar-fill: none;
+  --bar-home: #514980;
+  --bar-time: #332d53;
+  --bar-time-ink: #decaff;
+  --bar-time-order: -1;
+  --bar-mark-y: 27px;
+}

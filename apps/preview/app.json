@@ -1,0 +1,10 @@
+{
+  "name": "Preview",
+  "icon": "image",
+  "about": "Shows a picture or a PDF",
+  "words": ["picture", "image", "photo", "pdf", "viewer", "view", "screenshot", "document", "png", "jpg"],
+  "opens": [
+    "image/png", "image/jpeg", "image/gif", "image/webp", "image/svg+xml",
+    "image/avif", "image/bmp", "image/vnd.microsoft.icon", "application/pdf"
+  ]
+}

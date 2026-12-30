@@ -4,7 +4,9 @@
 //! app's manifest lists the site and the person has allowed it.
 use colibrium::{
     access::{self, State, Store},
-    app, net,
+    app,
+    apps::Apps,
+    net,
 };
 use serde_json::Value;
 use std::{
@@ -75,9 +77,9 @@ fn head(mut stream: &UnixStream) -> Option<String> {
 enum Serves {
     /// One app, in a service of its own.
     One(PathBuf, String),
-    /// Every app in this folder, for the desktop's host, which says each
-    /// time which app it is asking for.
-    All(PathBuf),
+    /// Every app, for the desktop's host, which says each time which app
+    /// it is asking for.
+    All(Apps),
 }
 
 impl Serves {
@@ -88,7 +90,7 @@ impl Serves {
                 Some((root.clone(), id.clone()))
             }
             (Serves::All(apps), Some(name)) if app::valid(name) => {
-                let root = apps.join(name).canonicalize().ok()?;
+                let root = apps.root(name)?.canonicalize().ok()?;
                 (app::id(&root).as_deref() == Some(name)).then(|| (root, name.to_owned()))
             }
             _ => None,
@@ -181,7 +183,7 @@ fn main() {
     };
     let root = Path::new(&root).canonicalize().expect(usage);
     let serves = match all {
-        true => Serves::All(root),
+        true => Serves::All(Apps::beside(&root)),
         false => {
             let id = app::id(&root).expect("app directory names use a-z, 0-9 and -");
             Serves::One(root, id)

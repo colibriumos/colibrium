@@ -26,4 +26,5 @@
   --bar-band: #000000;
   --bar-band-edge: inset 0 -1px 0 rgb(255 255 255 / .2);
   --bar-room: 0px 8px;
+  --bar-mark-y: 24px;
 }

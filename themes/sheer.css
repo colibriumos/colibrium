@@ -3,5 +3,17 @@
   /* This theme changes nothing. Copy it, give some of the names in the
      desktop's look a new value, and put the copy in colibrium/themes in
      your settings folder. A theme holds values only: a rule, an address
-     or a name the look does not have is left out. */
+     or a name the look does not have is left out.
+
+     For colours shared with native windows (--ground, --ink, --accent,
+     --on-accent and --warn) use hex, rgb() or transparent. Use px or rem
+     for corners and --glass-blur. These may also refer to a plain value
+     with var(). Unsupported values fall back to the desktop defaults.
+
+     For a single floating bar, narrow --bar-width, give --bar-band
+     a background, and set --bar-fill and --bar-edge to none.
+     --bar-inset is space above the band within the 48px strip.
+     Set --bar-mark-y to the centre of the launcher in that strip.
+     --panel-summary sets a device header. --panel-scale gives the
+     starting scale of a popup, and --panel-spring its easing. */
 }

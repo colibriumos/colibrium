@@ -7,7 +7,7 @@
 # installs it. The programs go to /usr/lib/colibrium and what comes with
 # them to /usr/share/colibrium: tools/stage holds the list.
 pkgname=colibrium
-pkgver=0.1.0
+pkgver=0.1.1
 pkgrel=1
 pkgdesc='A Linux desktop where apps are written in JavaScript, CSS and HTML'
 arch=('x86_64')
@@ -16,6 +16,8 @@ license=('MIT')
 depends=(
     # The session, and what draws.
     'hyprland' 'webkitgtk-6.0' 'gtk4-layer-shell' 'mesa' 'xorg-xwayland' 'xorg-xrdb' 'qt5-wayland'
+    # Sound and video in a page. Without them a page that plays either stops.
+    'gst-plugins-base' 'gst-plugins-good' 'gst-libav'
     # The login screen, the lock, and locking and sleeping by itself.
     'greetd' 'pam' 'pambase' 'hypridle'
     # The picture behind everything, and a picture of the screen.
@@ -25,12 +27,14 @@ depends=(
     'networkmanager' 'bluez' 'ddcutil'
     # Passwords on the desktop's own card, and the sandbox programs run in.
     'polkit' 'bubblewrap' 'xdg-dbus-proxy'
-    # Installing programs.
-    'pacman' 'libarchive' 'archlinux-appstream-data'
+    # Installing programs, and apps from GitHub.
+    'pacman' 'libarchive' 'archlinux-appstream-data' 'curl' 'gzip'
     # What other programs ask the system for.
     'xdg-desktop-portal' 'xdg-desktop-portal-gtk' 'glib2' 'dconf' 'gsettings-desktop-schemas'
+    # A file opened anywhere finds the app that shows it.
+    'xdg-utils' 'desktop-file-utils' 'shared-mime-info'
     # Type, and the terminal on Super + Return.
-    'ttf-dejavu' 'adwaita-fonts' 'ghostty'
+    'ttf-dejavu' 'adwaita-fonts' 'ghostty' 'vte4' 'python'
     'systemd' 'util-linux' 'kbd'
 )
 optdepends=(
@@ -43,7 +47,7 @@ makedepends=('rust')
 options=('!lto' '!debug')
 
 _root=$(cd -P -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
-_programs=(wallpaper app net agent wrap lock shot keep clips)
+_programs=(wallpaper app net agent wrap lock shot keep clips clbr)
 
 prepare() {
     cd "$_root"

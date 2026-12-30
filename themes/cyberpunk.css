@@ -1,44 +1,60 @@
-/* Neon on solid dark sheets: square corners, mono type and lines that glow. No glass. */
+/* Hazard yellow, electric cyan and cut corners. Panels snap open in two beats. */
 :root {
-  --ground: #07060f;
-  --ink: #dff6ff;
-  --quiet: rgb(150 215 235 / .7);
-  --accent: #ff2bd6;
-  --on-accent: #12041a;
-  --glint: #24e8f7;
-
-  /* Lines are the second light. What is chosen takes the accent. */
-  --line: color-mix(in oklab, var(--glint) 28%, transparent);
-  --raised: color-mix(in oklab, var(--glint) 5%, transparent);
-  --fill: color-mix(in oklab, var(--glint) 10%, transparent);
-  --fill-bright: color-mix(in oklab, var(--glint) 20%, transparent);
-  --pick: color-mix(in oklab, var(--accent) 20%, transparent);
-
-  --text: "Geist Mono", "JetBrainsMono Nerd Font", "JetBrains Mono", monospace;
-  --strong: 600;
-  --tracking: .02em;
+  --ground: #090f15;
+  --ink: #e3fdff;
+  --quiet: #94bfca;
+  --accent: #f5f500;
+  --on-accent: #0a1013;
+  --glint: #36f2ff;
+  --good: #40ffd1;
+  --warn: #ffb654;
+  --danger: #ff547e;
+  --line: #214551;
+  --raised: #10232e;
+  --fill: #153443;
+  --fill-bright: #225061;
+  --pick: #164151;
 
   --round: 0px;
   --round-large: 0px;
   --round-panel: 0px;
   --round-knob: 0px;
-
-  --edge: 1px;
-  --edge-ink: color-mix(in oklab, var(--glint) 45%, transparent);
-  --glow: 0 0 .9rem color-mix(in oklab, var(--accent) 70%, transparent);
-  --knob: #dff6ff;
-  --knob-on: #12041a;
-
-  /* No glass. A window is a solid dark sheet with the accent's light
-     coming down from its top, and nothing behind it is blurred. */
   --glass-blur: 0px;
-  --glass-tint: rgb(7 6 16 / .96);
-  --glass-edge: color-mix(in oklab, var(--glint) 50%, transparent);
-  --glass: linear-gradient(180deg, color-mix(in oklab, var(--accent) 18%, transparent), transparent 11rem), var(--glass-tint);
-  --glass-shade: 0 0 1.6rem color-mix(in oklab, var(--glint) 20%, transparent);
-  --glass-side: var(--glass-tint);
+  --glass-tint: var(--ground);
+  --glass-edge: #308495;
+  --glass: linear-gradient(90deg, #10202b 1px, transparent 1px) 0 0 / 2rem 2rem, linear-gradient(#10202b 1px, transparent 1px) 0 0 / 2rem 2rem, var(--ground);
+  --glass-side: #0b1822;
+  --glass-shade: 0 3px 0 var(--glint), 0 1rem 1.6rem rgb(0 0 0 / .46);
+  --text: var(--figures);
+  --strong: 700;
+  --heading-case: uppercase;
+  --heading-ink: var(--glint);
+  --art-tint: #06232c;
+  --art-blend: luminosity;
+  --art-label: var(--accent);
+  --edge: 1px;
+  --edge-ink: #2c626e;
+  --glow: 2px 2px 0 #ec2272;
+  --panel-fill: linear-gradient(90deg, var(--accent) 18%, transparent 18%) top / 100% 3px no-repeat, var(--glass);
+  --panel-summary: linear-gradient(120deg, transparent 50%, #204251 50%) right top / 9px 12px repeat-x, #0c2631;
+  --panel-selected: #10333f;
+  --panel-scale: 1 .76;
+  --panel-spring: steps(2, end);
+  --panel-track: .5rem;
+  --duration-normal: .14s;
+  --duration-fast: .07s;
+  --settle: var(--ease-enter);
 
-  /* The bar: square solid pieces with no line round them, and the accent under each. */
-  --bar-fill: var(--glass-tint);
-  --bar-edge: inset 0 -2px 0 var(--accent);
+  --bar-room: 6px 8px 2px;
+  --bar-mark-y: 26px;
+  --bar-cut: 10px;
+  --bar-fill: #07131c;
+  --bar-edge: inset 0 -2px var(--glint);
+  --bar-ink: var(--glint);
+  --bar-time: var(--accent);
+  --bar-time-ink: var(--on-accent);
+  --bar-time-muted: var(--on-accent);
+  --bar-time-icon: var(--on-accent);
+  --bar-home: linear-gradient(120deg, #153342 50%, #08151e 50%) 0 0 / 9px 100%;
+  --bar-tab-edge: inset 0 -3px #ec2272;
 }

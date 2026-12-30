@@ -29,7 +29,7 @@ const base = css`
     font: inherit; color: inherit; border: 0; background: none; border-radius: var(--round); cursor: default;
     transition: background var(--quick), color var(--quick);
   }
-  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  :focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
   h1, h2, h3, p { margin: 0; font-weight: var(--strong); }
   @media (prefers-reduced-motion: reduce) { * { transition-duration: 0s !important; } }
 `;
@@ -58,7 +58,7 @@ class App extends LitElement {
     nav h1 { margin: .35rem .7rem .8rem; font-size: .76rem; color: var(--quiet); white-space: nowrap; }
     nav button { text-align: left; color: var(--quiet); padding: .32rem .7rem; white-space: nowrap; }
     nav button:hover { background: var(--fill); color: var(--ink); }
-    nav button[aria-current] { background: var(--pick); color: var(--ink); }
+    nav button[aria-current] { background: var(--selected); color: var(--ink); }
     header {
       grid-area: bar; min-height: 3rem; padding: 0 .75rem 0 1.5rem; background: var(--content, var(--ground));
       display: flex; align-items: center; justify-content: space-between; gap: 1rem;
@@ -73,7 +73,7 @@ class App extends LitElement {
     .sided :is(header, .tools, main) { box-shadow: -1px 0 0 var(--line); }
     @container (max-width: 44rem) {
       .frame { grid-template: "side" auto "bar" auto "tools" auto "main" minmax(0, 1fr) / minmax(0, 1fr); }
-      nav { width: auto; flex-direction: row; align-items: center; padding: .5rem .6rem; scrollbar-width: none; }
+      nav { width: auto; flex-direction: row; align-items: center; padding: .5rem .6rem; scrollbar-width: thin; }
       nav h1 { margin: 0 .9rem 0 .5rem; }
       .sided :is(header, .tools, main) { box-shadow: none; }
       .sided header { box-shadow: 0 -1px 0 var(--line); }
@@ -184,8 +184,10 @@ class List extends LitElement {
   /** Tells each row whether it can be pressed and whether it is picked. */
   mark() {
     const rows = this.rows, pressed = this.select || this.act;
-    const held = rows.find(row => row.tabIndex === 0 && !row.disabled);
-    const reachable = (this.select ? rows.find(row => row.value === this.value) : held) ?? rows.find(row => !row.disabled);
+    const enabled = rows.filter(row => !row.disabled && !row.hidden);
+    const held = enabled.find(row => row.tabIndex === 0);
+    const selected = enabled.find(row => row.value === this.value);
+    const reachable = (this.select ? selected : held) ?? enabled[0];
     for (const row of rows) {
       row.choosable = pressed;
       if (this.select) row.selected = this.value != null && row.value === this.value;
@@ -197,7 +199,7 @@ class List extends LitElement {
   }
 
   pick(row) {
-    if (!row || row.disabled) return;
+    if (!row || row.disabled || row.hidden) return;
     if (this.act) return void tell(this, "act", { value: row.value });
     if (row.value === this.value) return;
     this.value = row.value;
@@ -219,10 +221,10 @@ class List extends LitElement {
   keys(event) {
     if (!this.select && !this.act) return;
     const from = this.rowOf(event);
-    const rows = this.rows.filter(row => !row.disabled);
+    const rows = this.rows.filter(row => !row.disabled && !row.hidden);
     const at = rows.indexOf(from);
     if (at < 0) return;
-    if (this.act && (event.key === "Enter" || event.key === " ")) {
+    if (event.key === "Enter" || event.key === " ") {
       event.preventDefault();
       return this.pick(from);
     }
@@ -263,18 +265,18 @@ class Row extends LitElement {
     :host(:not(:first-child)) .row { border-top: 1px solid var(--line); }
     .words { flex: 1; min-width: 0; display: grid; }
     .label, .detail { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .detail { font-size: .86rem; color: var(--quiet); }
+    .detail { font-size: var(--text-caption); color: var(--quiet); }
     .state { font-size: .9rem; color: var(--quiet); white-space: nowrap; }
     .state[data-tone="good"] { color: var(--good); }
     .state[data-tone="warn"] { color: var(--warn); }
     .state[data-tone="bad"] { color: var(--danger); }
     .end { display: flex; align-items: center; gap: .6rem; flex: none; max-width: 60%; }
     ::slotted([slot="start"]) { flex: none; }
-    :host([disabled]) .row { opacity: .45; pointer-events: none; }
+    :host([disabled]) .row { opacity: var(--disabled); pointer-events: none; }
     :host([choosable]) .row { padding: .45rem .75rem; border-top: 0; border-radius: var(--round); transition: background var(--quick); }
     :host([choosable]:hover) .row { background: var(--fill); }
-    :host([selected]) .row, :host([selected]:hover) .row { background: var(--pick); }
-    :host(:focus-visible) .row { outline: 2px solid var(--accent); outline-offset: -2px; }
+    :host([selected]) .row, :host([selected]:hover) .row { background: var(--selected); }
+    :host(:focus-visible) .row { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
   `];
 
   constructor() {
@@ -306,7 +308,18 @@ class Row extends LitElement {
     if (ticks.length === 1 && !ticks[0].disabled) ticks[0].click();
   }
 
-  updated() {
+  updated(changed) {
+    if (changed.has("disabled") || changed.has("value")) {
+      const list = this.parentElement;
+      if (list instanceof List) {
+        // Batch a whole list of changes into one pass.
+        list.requestUpdate();
+        if (this.disabled && this.matches(":focus-within"))
+          list.updateComplete.then(() => list.rows.find(row => row.tabIndex === 0)?.focus());
+      }
+      this.inert = this.disabled;
+      this.ariaDisabled = String(this.disabled);
+    }
     this.name();
     // Among rows that act, the marked one is said to be the one in use.
     if (this.getAttribute("role") === "button" && this.selected) this.setAttribute("aria-current", "true");
@@ -342,7 +355,7 @@ class Choice extends LitElement {
     button { color: var(--quiet); padding: .12rem .8rem; white-space: nowrap; }
     button:hover { color: var(--ink); }
     button[aria-pressed="true"] { background: var(--fill-bright); color: var(--ink); }
-    button:disabled { opacity: .45; color: var(--quiet); }
+    button:disabled { opacity: var(--disabled); color: var(--quiet); }
   `];
 
   constructor() {
@@ -402,7 +415,8 @@ class Empty extends LitElement {
     :host { display: block; padding: 2.2rem .3rem; }
     h2 { font-size: 1.35rem; letter-spacing: -.01em; margin: 0 0 .5rem; }
     p { font-weight: inherit; color: var(--quiet); max-width: 34rem; }
-    slot { display: flex; gap: .6rem; margin-top: 1.2rem; }
+    slot { display: flex; gap: .6rem; }
+    ::slotted(*) { margin-top: var(--space-4); }
   `];
   render() {
     return html`<h2 part="label">${this.label}</h2>${this.detail ? html`<p part="detail">${this.detail}</p>` : nothing}<slot></slot>`;
@@ -472,7 +486,100 @@ class Mark extends HTMLElement {
   }
 }
 
-const elements = { app: App, page: Page, list: List, row: Row, choice: Choice, empty: Empty, icon: Icon, mark: Mark };
+/**
+ * Keep real HTML buttons inside <clbr-tabs aria-label="Source">. A button
+ * with aria-pressed="true" marks the current view. Arrows move and activate
+ * it, using the same click handler as a pointer.
+ */
+class Tabs extends HTMLElement {
+  connectedCallback() {
+    if (!this.hasAttribute("role")) this.setAttribute("role", "group");
+    this.addEventListener("keydown", this.keys);
+  }
+
+  keys(event) {
+    const buttons = [...this.querySelectorAll(":scope > button:enabled:not([hidden])")];
+    const at = buttons.indexOf(event.target);
+    if (at < 0) return;
+    const to = { ArrowLeft: at - 1, ArrowRight: at + 1, Home: 0, End: buttons.length - 1 }[event.key];
+    if (to === undefined) return;
+    event.preventDefault();
+    const next = buttons[(to + buttons.length) % buttons.length];
+    next.focus();
+    next.click();
+  }
+}
+
+/**
+ * Put a list in the default slot, and add one slot="detail" child when
+ * something is selected. The app owns selection. On dismiss, remove the
+ * detail child. In a narrow container it replaces the list. Give its
+ * close button data-close and mark the selected row with aria-pressed.
+ */
+class Split extends LitElement {
+  static styles = css`
+    :host { display: block; container-type: inline-size; min-width: 0; }
+    .pair { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; }
+    .list, .detail { min-width: 0; }
+    .detail { display: none; overflow-wrap: anywhere; }
+    :host([open]) .detail { display: block; }
+    :host([open]) .list { display: none; }
+    @container (min-width: 49rem) {
+      :host([open]) .pair { grid-template-columns: minmax(0, 1fr) min(54%, 35rem); }
+      :host([open]) .list { display: block; }
+      .detail { position: sticky; top: 0; max-height: var(--detail-height, 80vh); overflow: auto; }
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      :host([open]) .detail { animation: reveal var(--duration-fast) var(--ease-enter); }
+      @keyframes reveal { from { opacity: 0; translate: .5rem 0; } }
+    }
+  `;
+
+  connectedCallback() {
+    super.connectedCallback();
+    this.addEventListener("keydown", this.keys);
+    this.addEventListener("click", this.clicked);
+  }
+
+  keys(event) {
+    if (event.key === "Escape" && !event.defaultPrevented && this.hasAttribute("open")) {
+      event.preventDefault();
+      tell(this, "dismiss");
+    }
+  }
+
+  clicked(event) {
+    if (event.target.closest("[data-close]")) tell(this, "dismiss");
+    else if (!event.target.closest('[slot="detail"], clbr-tabs')) {
+      this.from = event.target.closest("button, clbr-row");
+      this.renderRoot.querySelector(".detail").scrollTop = 0;
+    }
+  }
+
+  sync(event) {
+    const detail = event.target.assignedElements()[0];
+    const wasOpen = this.hasAttribute("open");
+    this.toggleAttribute("open", Boolean(detail));
+    if (!detail) {
+      if (wasOpen && this.from?.isConnected && document.activeElement === document.body)
+        this.from.focus();
+      this.from = null;
+      return;
+    }
+    this.from ??= this.querySelector('[aria-pressed="true"]:not(clbr-tabs button), clbr-row[selected]');
+    if (!this.renderRoot.querySelector(".list").getClientRects().length)
+      detail.querySelector("[data-close]")?.focus();
+  }
+
+  render() {
+    return html`<div class="pair">
+      <div class="list" part="list"><slot></slot></div>
+      <div class="detail" part="detail"><slot name="detail" @slotchange=${this.sync}></slot></div>
+    </div>`;
+  }
+}
+
+const elements = { tabs: Tabs, split: Split, app: App, page: Page, list: List, row: Row, choice: Choice, empty: Empty, icon: Icon, mark: Mark };
 for (const [name, element] of Object.entries(elements)) customElements.define(`clbr-${name}`, element);
 
 /**

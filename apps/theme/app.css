@@ -13,7 +13,7 @@
   /* One theme's picture, as wide and as high as the one in the middle. */
   --wide: 40rem;
   --high: 22.5rem;
-  --leave: cubic-bezier(.4, 0, 1, 1);
+  --leave: var(--ease-exit);
   /* How far down the row starts. The words under it end above the place of the desktop's notices. */
   --top: 1.5rem;
 }
@@ -54,29 +54,27 @@ body > main { position: fixed; inset: 0; height: auto; padding: 0; border: 0; bo
 /* A small desktop: the bar, a tile and a card. It is drawn
    a quarter larger than it shows, so its controls are the real ones at a size that fits. */
 .scene { position: absolute; left: 0; top: 0; width: 50rem; height: 28.125rem; zoom: .8; pointer-events: none; font-size: .95rem; line-height: 1.45; }
-/* The bar is drawn as the real one is, from the same values of the theme. */
-.bar {
-  position: absolute; left: 0; right: 0; top: 0; height: 2.67rem; padding: var(--bar-room);
-  display: grid; grid-template-columns: 1fr auto 1fr; align-items: stretch; gap: var(--bar-apart);
-  background: var(--bar-band); box-shadow: var(--bar-band-edge); font-size: .8rem; text-shadow: var(--bar-shade);
-}
-.strip {
-  display: flex; align-items: center; gap: .9rem; padding: 0 .8rem; justify-self: start;
-  background: var(--bar-fill); border-radius: var(--bar-round); box-shadow: var(--bar-edge);
-}
-.strip.left { gap: .15rem; padding: 0 .3rem; }
-.strip.left b { width: 1.6rem; height: 1.5rem; display: grid; place-items: center; border-radius: var(--round); font-weight: var(--weight); color: var(--quiet); }
-.strip.left b.on { background: var(--fill-bright); color: var(--ink); font-weight: var(--strong); }
-.strip.mid { justify-self: center; padding: 0 .6rem; }
-.strip.mid i { width: 1.15rem; height: 1.15rem; border-radius: 50%; background: var(--accent); box-shadow: var(--glow); }
-.strip.right { justify-self: end; font-variant-numeric: tabular-nums; }
-.strip.right i { width: 1px; height: 1rem; background: var(--line); }
+.desks { gap: .15rem; }
+.desks clbr-icon { --icon: url(/icons/panels-top-left.svg); color: var(--bar-muted); margin-inline: .5rem; }
+.home { width: 4.5rem; justify-content: center; gap: .5rem; }
+.home img { width: 1.35rem; }
+.home::before, .home::after { content: ""; width: .74rem; height: 1px; background: linear-gradient(to right, transparent, var(--bar-symbol)); }
+.home::after { rotate: 180deg; }
+.status { display: flex; justify-content: end; gap: var(--space-2); }
+.tools { gap: .9rem; }
+.tools clbr-icon { font-size: var(--bar-icon); }
+.tools clbr-icon:first-child { --icon: url(/icons/monitor.svg); margin-left: .5rem; }
+.tools clbr-icon:nth-child(2) { --icon: url(/icons/volume-2.svg); }
+.tools clbr-icon:nth-child(3) { --icon: url(/icons/wifi.svg); }
+.tools clbr-icon:last-child { --icon: url(/icons/power.svg); margin-right: .5rem; }
+.calendar { font-weight: var(--strong); }
+.drawer clbr-icon { --icon: url(/icons/panel-right.svg); margin-inline: var(--space-1); }
 
 .tile {
-  position: absolute; left: 1.2rem; top: 3.3rem; width: 29rem; height: 22.1rem; display: grid; grid-template-columns: 8.4rem 1fr; overflow: hidden;
+  position: absolute; left: 1.2rem; top: 5rem; width: 29rem; height: 20rem; display: grid; grid-template-columns: 8.4rem 1fr; overflow: hidden;
   background: var(--glass); border: 1px solid var(--glass-edge); border-radius: var(--round-panel); box-shadow: var(--glass-shade);
 }
-.side { display: grid; gap: .15rem; align-content: start; padding: .6rem; box-shadow: 1px 0 0 var(--line); }
+.side { background: var(--glass-side); display: grid; gap: .15rem; align-content: start; padding: .6rem; box-shadow: 1px 0 0 var(--line); }
 .side span { padding: .32rem .7rem; border-radius: var(--round); color: var(--quiet); }
 .side span.on { background: var(--pick); color: var(--ink); }
 .main { padding: 1.1rem 1.3rem; min-width: 0; }
@@ -85,19 +83,22 @@ body > main { position: fixed; inset: 0; height: auto; padding: 0; border: 0; bo
 .main .rows > li { min-height: 2.6rem; gap: 1rem; }
 .main input[type="range"] { min-width: 0; width: 7.5rem; }
 .acts { display: flex; gap: .5rem; }
-.card { position: absolute; left: 31.6rem; top: 3.3rem; width: 17.2rem; padding: 1.1rem 1.2rem; border-radius: var(--round-panel); }
-.card h3 { color: var(--ink); font-size: .95rem; margin-bottom: .7rem; }
-.card p { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin: 0; padding: .6rem 0; border-top: 1px solid var(--line); font-size: .85rem; max-width: none; }
-.card .acts { justify-content: flex-end; margin-top: .5rem; }
+.card {
+  position: absolute; right: 1.2rem; top: 3.35rem; width: 17.2rem;
+  background: var(--panel-fill); padding: var(--panel-inset); border-radius: var(--round-panel);
+}
+.card clbr-icon { --icon: url(/icons/volume-2.svg); }
+.card label { display: flex; align-items: center; justify-content: space-between; color: var(--ink); font-size: var(--text-body); }
+.card input[type="range"] { display: block; width: 100%; margin: 1rem 0; --thick: var(--panel-track); --handle: var(--panel-handle); }
+.card strong { font-size: var(--text-title); }
 
 /* Under the row: the name of the one in the middle, what it is like, and one line on what a press does. */
-#name, #about, #note, #said {
+#about, #note, #said {
   position: absolute; left: 0; right: 0; margin: 0; max-width: none; text-align: center;
   text-shadow: 0 1px 2px rgb(0 0 0 / .9), 0 0 1.1rem rgb(0 0 0 / .8);
   opacity: 0; transition: opacity .09s;
 }
-#name { top: calc(var(--top) + var(--high) + 1.9rem); font-size: 1.55rem; font-weight: 300; color: var(--ink); }
-#about { top: calc(var(--top) + var(--high) + 4.3rem); font-size: .92rem; color: color-mix(in oklab, var(--ink) 74%, transparent); }
+#about { top: calc(var(--top) + var(--high) + 4.3rem); font-size: var(--text-caption); color: var(--quiet); }
 #note { top: calc(var(--top) + var(--high) + 6rem); font-size: .8rem; color: var(--quiet); }
 #note.wrong { color: var(--ink); }
 #said { top: calc(var(--top) + var(--high) / 2 - 1rem); font-size: 1.05rem; color: var(--ink); }
@@ -105,7 +106,7 @@ body > main { position: fixed; inset: 0; height: auto; padding: 0; border: 0; bo
 
 /* Open. */
 [data-open="true"]:not([data-away]) #row { opacity: 1; transform: none; transition: transform .46s var(--settle), opacity .14s; }
-[data-open="true"]:not([data-away]) :is(#name, #about, #note, #said) { opacity: 1; transition: opacity .2s .08s; }
+[data-open="true"]:not([data-away]) :is(#about, #note, #said) { opacity: 1; transition: opacity .2s .08s; }
 @media (prefers-reduced-motion: reduce) {
-  #row, #row > li, #name, #about, #note { transition-duration: .01s !important; transition-delay: 0s !important; }
+  #row, #row > li, #about, #note { transition-duration: .01s !important; transition-delay: 0s !important; }
 }

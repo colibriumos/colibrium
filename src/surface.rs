@@ -148,7 +148,7 @@ pub fn present(window: &gtk::ApplicationWindow, view: &WebView) {
 /// asks for nothing: see `BLUR` for why.
 pub fn see_through(window: &gtk::ApplicationWindow, view: &WebView) {
     let style = gtk::CssProvider::new();
-    style.load_from_string("window.see-through { background: none; }");
+    style.load_from_string("window.see-through, .sidebar-terminal { background: none; }");
     gtk::style_context_add_provider_for_display(
         &gtk::prelude::WidgetExt::display(window),
         &style,
@@ -275,6 +275,28 @@ impl Hung {
         }
         hung.watched.replace(watched);
         hung
+    }
+
+    /// Covers the desktop under the bar with a window that shows nothing, for
+    /// as long as a popup is open over it. A press anywhere on it is the
+    /// person turning away from the popup. The pointer can rest anywhere
+    /// meanwhile without the keyboard following it to a tile.
+    pub fn catcher(
+        &self,
+        application: &gtk::Application,
+        pressed: impl Fn() + 'static,
+    ) -> gtk::ApplicationWindow {
+        // GTK hands the compositor nothing for a window with nothing to draw,
+        // and a window the compositor never got is not there to be pressed. So
+        // this one draws a black too faint to see.
+        cover(
+            application,
+            "catcher",
+            "rgb(0 0 0 / 0.01)",
+            "clbr-catch",
+            self.bar,
+            pressed,
+        )
     }
 
     /// Gives the popup the keyboard wherever the pointer goes, or takes it back.
@@ -448,27 +470,6 @@ fn screen() -> Option<gtk::gdk::Monitor> {
     monitor.downcast().ok()
 }
 
-/// Covers the desktop under the bar with a window that shows nothing, for
-/// as long as a popup is open over it. A press anywhere on it is the
-/// person turning away from the popup. The pointer can rest anywhere
-/// meanwhile without the keyboard following it to a tile.
-pub fn catcher(
-    application: &gtk::Application,
-    pressed: impl Fn() + 'static,
-) -> gtk::ApplicationWindow {
-    // GTK hands the compositor nothing for a window with nothing to draw,
-    // and a window the compositor never got is not there to be pressed. So
-    // this one draws a black too faint to see.
-    cover(
-        application,
-        "catcher",
-        "rgb(0 0 0 / 0.01)",
-        "clbr-catch",
-        false,
-        pressed,
-    )
-}
-
 /// A window that dims the whole screen for as long as a panel hangs under
 /// the bar, the bar too: it comes over the bar each time. A press anywhere
 /// on it is the person turning away from the panel. The desktop draws this
@@ -483,7 +484,7 @@ pub fn dimmer(
         "dimmer",
         "rgb(0 0 0 / 0.01)",
         "clbr-dim",
-        true,
+        0,
         pressed,
     );
     let style = gtk::CssProvider::new();
@@ -516,14 +517,14 @@ pub fn rest(window: &gtk::ApplicationWindow) {
     window.set_layer(Layer::Background);
 }
 
-/// A window over the tiles, of one colour, that says when it is pressed.
-/// It keeps out of the bar's room, or with `whole` takes that too.
+/// Listen for presses across the screen, including the drawer. The popup
+/// leaves the bar clickable while the dimmer covers it too.
 fn cover(
     application: &gtk::Application,
     class: &str,
     colour: &str,
     namespace: &str,
-    whole: bool,
+    top: i32,
     pressed: impl Fn() + 'static,
 ) -> gtk::ApplicationWindow {
     let window = gtk::ApplicationWindow::builder()
@@ -546,9 +547,8 @@ fn cover(
     for edge in [Edge::Top, Edge::Bottom, Edge::Left, Edge::Right] {
         window.set_anchor(edge, true);
     }
-    if whole {
-        window.set_exclusive_zone(-1);
-    }
+    window.set_exclusive_zone(-1);
+    window.set_margin(Edge::Top, top);
     let press = gtk::GestureClick::new();
     press.set_button(0);
     press.connect_pressed(move |_, _, _, _| pressed());
@@ -571,6 +571,191 @@ pub fn bar(window: &gtk::ApplicationWindow, height: i32) {
     window.set_default_size(1, height);
     window.set_size_request(-1, height);
     window.auto_exclusive_zone_enable();
+}
+
+/// Reserve space below the bar across workspaces. Use the bar's layer
+/// so Hyprland lays out the existing bar first and its buttons stay put.
+/// The compositor moves this window and the tiles on the same curve.
+pub fn drawer(window: &gtk::ApplicationWindow) {
+    window.add_css_class("panel");
+    window.init_layer_shell();
+    window.set_namespace(Some("clbr-drawer"));
+    window.set_layer(Layer::Top);
+    // Focus follows interaction with a tab. Opening it leaves the tile's keyboard alone.
+    window.set_keyboard_mode(KeyboardMode::OnDemand);
+    for edge in [Edge::Top, Edge::Bottom, Edge::Right] {
+        window.set_anchor(edge, true);
+    }
+    window.auto_exclusive_zone_enable();
+}
+
+/// A layer cannot use a tiled window's resize request. Keep the grab in
+/// the host, over the page's left padding, and let the layer's exclusive
+/// zone follow the actual width. No page gets a way to move other tiles.
+/// `grip` is told when a drag of the edge starts to resize the sidebar,
+/// and when the edge is let go.
+pub fn drawer_content(
+    window: &gtk::ApplicationWindow,
+    view: &WebView,
+    slot: Option<&gtk::Box>,
+    grip: Option<Rc<dyn Fn(bool)>>,
+) {
+    let Some(monitor) = screen() else {
+        window.set_child(Some(view));
+        return;
+    };
+    window.set_monitor(Some(&monitor));
+    let layers = gtk::Overlay::new();
+    layers.set_child(Some(view));
+    if let Some(slot) = slot {
+        layers.add_overlay(slot);
+        layers.set_clip_overlay(slot, true);
+    }
+    let edge = gtk::Box::new(gtk::Orientation::Vertical, 0);
+    edge.set_halign(gtk::Align::Start);
+    edge.set_width_request(9);
+    edge.set_cursor_from_name(Some("ew-resize"));
+    layers.add_overlay(&edge);
+    window.set_child(Some(&layers));
+
+    let file = crate::place::choice("drawer-width");
+    let saved = file.as_deref().and_then(saved_width);
+    let choice = Rc::new(Cell::new(saved));
+    let fit = {
+        let choice = choice.clone();
+        let weak = window.downgrade();
+        move |monitor: &gtk::gdk::Monitor| {
+            if let Some(window) = weak.upgrade() {
+                window.set_default_size(drawer_width(monitor.geometry().width(), choice.get()), 1);
+            }
+        }
+    };
+    fit(&monitor);
+    let handler = Cell::new(Some(monitor.connect_geometry_notify(fit)));
+    let drag = gtk::GestureDrag::new();
+    let click = gtk::GestureClick::new();
+    // Hyprland animates the layer. Its local coordinates move during
+    // the drag, so adding GTK offsets to the new width causes feedback.
+    // Measure from the fixed right edge and keep the original grab inset.
+    let moved = Rc::new(Cell::new(false));
+    let resize = {
+        let (weak, monitor, choice) = (window.downgrade(), monitor.clone(), choice.clone());
+        move |drag: &gtk::GestureDrag| {
+            let Some(window) = weak.upgrade() else { return };
+            let Some((inset, _)) = drag.start_point() else {
+                return;
+            };
+            let Some(x) = crate::hyprland::drawer_drag() else {
+                return;
+            };
+            let area = monitor.geometry();
+            let width = dragged_width(area.x(), area.width(), x, inset);
+            choice.set(Some(width));
+            window.set_default_size(width, 1);
+        }
+    };
+    drag.connect_drag_update({
+        let (moved, resize, grip) = (moved.clone(), resize.clone(), grip.clone());
+        move |drag, dx, _| {
+            // A click can include a motion event with no horizontal travel.
+            if !moved.get() && dx.abs() < 2.0 {
+                return;
+            }
+            if !moved.replace(true)
+                && let Some(grip) = &grip
+            {
+                grip(true);
+            }
+            resize(drag);
+        }
+    });
+    // Keep disk writes out of the motion path. Double-click restores
+    // the automatic fifth, including after a later display change.
+    click.connect_released({
+        let (weak, monitor, choice, file) = (
+            window.downgrade(),
+            monitor.clone(),
+            choice.clone(),
+            file.clone(),
+        );
+        move |_, presses, _, _| {
+            if presses == 2
+                && let Some(window) = weak.upgrade()
+            {
+                choice.set(None);
+                window.set_default_size(drawer_width(monitor.geometry().width(), None), 1);
+                save_width(file.as_deref(), None);
+            }
+        }
+    });
+    drag.connect_cancel({
+        let (moved, grip) = (moved.clone(), grip.clone());
+        move |_, _| {
+            if moved.replace(false)
+                && let Some(grip) = &grip
+            {
+                grip(false);
+            }
+        }
+    });
+    drag.connect_drag_end(move |drag, _, _| {
+        if moved.replace(false) {
+            resize(drag);
+            save_width(file.as_deref(), choice.get());
+            if let Some(grip) = &grip {
+                grip(false);
+            }
+        }
+    });
+    edge.add_controller(click.clone());
+    edge.add_controller(drag.clone());
+    drag.group_with(&click);
+    window.connect_destroy(move |_| {
+        if let Some(handler) = handler.take() {
+            monitor.disconnect(handler);
+        }
+    });
+}
+
+fn drawer_width(screen: i32, choice: Option<i32>) -> i32 {
+    let usual = ((screen + 2) / 5).max(1);
+    choice
+        .unwrap_or(usual)
+        .clamp(usual.min(200), (screen / 2).max(1))
+}
+
+fn dragged_width(left: i32, screen: i32, pointer: i32, inset: f64) -> i32 {
+    drawer_width(screen, Some(left + screen - pointer + inset.round() as i32))
+}
+
+fn save_width(path: Option<&Path>, width: Option<i32>) {
+    if let Some(path) = path
+        && remember_width(path, width).is_err()
+    {
+        eprintln!("Could not save the drawer width.");
+    }
+}
+
+fn saved_width(path: &Path) -> Option<i32> {
+    std::fs::read_to_string(path)
+        .ok()?
+        .trim()
+        .parse()
+        .ok()
+        .filter(|width| *width > 0)
+}
+
+fn remember_width(path: &Path, width: Option<i32>) -> std::io::Result<()> {
+    if let Some(width) = width {
+        std::fs::create_dir_all(path.parent().ok_or(std::io::ErrorKind::NotFound)?)?;
+        glib::file_set_contents(path, format!("{width}\n").as_bytes())
+            .map_err(std::io::Error::other)
+    } else {
+        match std::fs::remove_file(path) {
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+            result => result,
+        }
+    }
 }
 
 /// How dark the screen goes behind a panel that hangs under the bar, and
@@ -774,6 +959,34 @@ mod tests {
     use super::*;
 
     const SCREEN: Option<(i32, i32)> = Some((3840, 2160));
+
+    #[test]
+    fn the_drawer_reserves_a_fifth_of_the_logical_width() {
+        assert_eq!(drawer_width(2560, None), 512);
+        assert_eq!(drawer_width(3840, None), 768);
+        assert_eq!(drawer_width(1366, None), 273);
+        assert_eq!(drawer_width(1024, None), 205);
+    }
+
+    #[test]
+    fn dragging_the_left_edge_follows_the_pointer_and_leaves_room_for_tiles() {
+        assert_eq!(dragged_width(0, 2560, 1988, 4.0), 576);
+        assert_eq!(dragged_width(-2560, 2560, -540, 4.0), 544);
+        assert_eq!(dragged_width(0, 2560, 2500, 4.0), 200);
+        assert_eq!(dragged_width(0, 2560, 1100, 4.0), 1280);
+        assert_eq!(drawer_width(1024, Some(740)), 512);
+        assert_eq!(drawer_width(0, Some(740)), 1);
+    }
+
+    #[test]
+    fn the_drawer_remembers_a_drag_and_can_return_to_automatic_width() {
+        let file = std::env::temp_dir().join(format!("clbr-width-{}", std::process::id()));
+        remember_width(&file, Some(634)).unwrap();
+        assert_eq!(saved_width(&file), Some(634));
+        remember_width(&file, None).unwrap();
+        assert_eq!(saved_width(&file), None);
+        assert!(!file.exists());
+    }
 
     #[test]
     fn a_popup_hangs_under_its_item() {

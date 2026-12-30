@@ -21,6 +21,7 @@ node_modules/
 # Never in the repository: passwords and keys.
 .env
 .env.*
+client_secret_*.json
 *.pem
 *.key
 

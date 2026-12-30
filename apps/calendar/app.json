@@ -1,0 +1,15 @@
+{
+  "name": "Calendar",
+  "icon": "calendar-days",
+  "about": "Browse dates, weeks and months",
+  "words": ["date", "today", "week", "month", "year", "clock"],
+  "surface": "sign",
+  "access": [],
+  "bar": {
+    "section": "right",
+    "icon": "calendar-days",
+    "text": "",
+    "opens": "index.html",
+    "size": [440, 620]
+  }
+}

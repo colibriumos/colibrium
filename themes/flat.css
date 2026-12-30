@@ -36,4 +36,5 @@
   --bar-edge: none;
   --bar-band: var(--glass-tint);
   --bar-room: 0px 8px;
+  --bar-mark-y: 24px;
 }

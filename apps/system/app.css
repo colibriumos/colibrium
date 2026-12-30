@@ -1,95 +1,84 @@
-/* The desktop's type, which it serves to every app. */
-@font-face { font-family: "Geist"; src: url(/geist.woff2) format("woff2"); font-weight: 100 900; font-display: block; }
-@font-face { font-family: "Geist Mono"; src: url(/geist-mono.woff2) format("woff2"); font-weight: 100 900; font-display: block; }
-/* Black and greys, with the flame of the logo. The names are older than the colours. */
-:root {
-  --night: #0f0f12;
-  --dusk: #18181a;
-  --ridge: rgb(255 255 255 / .1);
-  --haze: #ececf0;
-  --lilac: rgb(235 235 245 / .56);
-  --ember: #f4553a;
-  --jade: #62d38a;
-  --text: "Geist", "Adwaita Sans", "Inter", "Noto Sans", sans-serif;
-  --figures: "Geist Mono", "JetBrainsMono Nerd Font", "JetBrains Mono", "DejaVu Sans Mono", monospace;
-  color-scheme: dark;
-}
-* { box-sizing: border-box; }
-/* Text grows a little with the tile, so a full-screen tile is not a sea of small print. */
-html { height: 100%; font-size: clamp(17px, .4vw + 10px, 21px); }
 body {
-  margin: 0; height: 100%; display: grid; grid-template-columns: 17rem 1fr;
+  margin: 0; height: 100%; display: grid; grid-template: "side main" minmax(0, 1fr) / 17rem minmax(0, 1fr);
   /* Glass, as the desktop's own look paints it: a sheen over a tint, with the wallpaper behind. */
-  background: linear-gradient(180deg, rgb(255 255 255 / .07), rgb(255 255 255 / .015) 32%), rgb(20 20 24 / .56);
-  color: var(--haze);
-  font: 1rem/1.5 var(--text); -webkit-font-smoothing: antialiased;
+  background: var(--glass);
+  color: var(--ink);
+  font: var(--weight) 1rem/1.5 var(--text); -webkit-font-smoothing: antialiased;
 }
 
 nav {
+  width: auto;
   display: flex; flex-direction: column; gap: .25rem;
   padding: 1.5rem .8rem;
   /* One thin line between the side and the rest of the glass. */
-  box-shadow: 1px 0 0 rgb(255 255 255 / .08);
+  box-shadow: 1px 0 0 var(--fill);
 }
-nav h1 { margin: 0 .9rem 1.2rem; font-size: .9rem; font-weight: 500; color: var(--lilac); }
+nav h1 { margin: 0 .9rem 1.2rem; font-size: .9rem; font-weight: var(--strong); color: var(--quiet); }
 button {
   font: inherit; color: inherit; background: none; border: 0; cursor: pointer;
-  border-radius: 6px; padding: .45rem .9rem; text-align: left;
+  border-radius: var(--round); padding: .45rem .9rem; text-align: left;
 }
-button:focus-visible { outline: 2px solid var(--ember); outline-offset: 2px; }
-nav button { color: var(--lilac); }
-nav button:hover { color: var(--haze); }
-nav button[aria-pressed="true"] { background: var(--ridge); color: var(--haze); }
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+nav button { display: flex; align-items: center; gap: var(--space-3); width: auto; color: var(--quiet); }
+nav button[aria-pressed="true"] clbr-icon { color: var(--glint); }
+[data-show="tile"] { --icon: url(/icons/panels-top-left.svg); }
+[data-show="access"] { --icon: url(/icons/shield-check.svg); }
+[data-show="about"] { --icon: url(/icons/info.svg); }
+nav button:hover { color: var(--ink); }
+nav button[aria-pressed="true"] { background: var(--panel-selected); color: var(--ink); }
 
 main { overflow: auto; padding: clamp(1.5rem, 5vw, 4.5rem); container-type: inline-size; }
 section { max-width: 62rem; }
 section[hidden] { display: none; }
-h2 { margin: 0 0 .5rem; font-size: 1.6rem; font-weight: 500; letter-spacing: -.01em; }
-p { margin: 0 0 1.5rem; max-width: 34rem; color: var(--lilac); }
+h2 { margin: 0 0 .5rem; font-size: 1.6rem; font-weight: var(--strong); letter-spacing: -.01em; }
+p { margin: 0 0 1.5rem; max-width: 34rem; color: var(--quiet); }
 
 /* The tile's own size is the headline. */
 #size {
   margin: 0; font: 300 clamp(3.2rem, 15cqw, 13rem)/1 var(--figures);
   letter-spacing: -.06em; white-space: nowrap; font-variant-numeric: tabular-nums;
 }
-#size i { font-style: normal; color: var(--ridge); margin: 0 .12em; }
-#shape { margin: 1rem 0 2.5rem; font-size: 1.25rem; color: var(--haze); }
+#size i { font-style: normal; color: var(--line); margin: 0 .12em; }
+#shape { margin: 1rem 0 2.5rem; font-size: 1.25rem; color: var(--ink); }
 
 figure { margin: 0 0 2rem; max-width: 40rem; }
 /* A small picture of the desktop, with this tile's footprint on it. */
 #screen {
-  display: grid; place-items: center; aspect-ratio: 16 / 9; border-radius: 9px; overflow: hidden;
-  background: radial-gradient(circle at 67% 62%, #fa472e 0 11%, transparent 11.4%), linear-gradient(#09090a, #151517 45%, #2a172a 68%, #1e1e21 68.5%, #0c0c0d);
+  display: grid; place-items: center; aspect-ratio: 16 / 9; border-radius: var(--round-large); overflow: hidden;
+  background:
+    radial-gradient(circle at 67% 62%, var(--accent) 0 11%, transparent 11.4%),
+    linear-gradient(155deg, var(--ground) 24%, var(--panel-wash) 65%, var(--ground) 65.5%), var(--ground);
+  box-shadow: inset 0 0 0 1px var(--glass-edge);
 }
 #footprint {
-  width: 50%; height: 50%; border-radius: 4px;
-  background: var(--night); outline: 1px solid var(--ember);
-  transition: width .18s ease-out, height .18s ease-out;
+  width: 50%; height: 50%; border-radius: var(--round);
+  background: var(--panel-wash); box-shadow: inset 0 0 0 2px var(--accent);
+  transition: width var(--calm) var(--ease-enter), height var(--calm) var(--ease-enter);
 }
-figcaption { margin-top: .8rem; font-size: .9rem; color: var(--lilac); }
+figcaption { margin-top: .8rem; font-size: .9rem; color: var(--quiet); }
 #layout { margin: 0; }
 
 ul { list-style: none; margin: 0 0 2rem; padding: 0; max-width: 46rem; }
 .rows li {
   display: grid; grid-template-columns: 1fr auto auto; gap: .15rem 1.5rem; align-items: baseline;
-  padding: 1rem 0; border-bottom: 1px solid var(--ridge);
+  padding: 1rem 0; border-bottom: 1px solid var(--line);
 }
-.rows b { font-weight: 500; }
-.rows small { grid-column: 1; font-size: .9rem; color: var(--lilac); }
-.rows output { grid-row: 1 / span 2; grid-column: 2; font-weight: 500; color: var(--lilac); }
+.rows b { font-weight: var(--strong); }
+.rows small { grid-column: 1; font-size: .9rem; color: var(--quiet); }
+.rows output { grid-row: 1 / span 2; grid-column: 2; font-weight: var(--strong); color: var(--quiet); }
 .rows button { grid-row: 1 / span 2; grid-column: 3; align-self: center; }
-.rows output[data-state="own"], .rows output[data-state="allowed"] { color: var(--haze); }
-.rows output[data-state="blocked"], .rows output[data-state="denied"] { color: var(--jade); }
+.rows output[data-state="own"], .rows output[data-state="allowed"] { color: var(--ink); }
+.rows output[data-state="blocked"], .rows output[data-state="denied"] { color: var(--good); }
 /* A result the desktop did not intend, either way. */
-.rows output[data-state="wrong"] { color: var(--ember); }
-#again, .rows button { background: rgb(255 255 255 / .08); padding: .4rem 1rem; }
-#again:hover, .rows button:hover { background: rgb(255 255 255 / .14); }
-.rows li:focus-visible { outline: 2px solid var(--ember); outline-offset: 2px; }
+.rows output[data-state="wrong"] { color: var(--accent); }
+#again, .rows button { background: var(--fill); padding: .4rem 1rem; }
+#again:hover, .rows button:hover { background: var(--fill-bright); }
+.rows li:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 #others { margin-top: 3.5rem; }
 
 #logo { display: block; margin: 0 0 1.5rem -.4rem; }
 dl { display: grid; grid-template-columns: max-content 1fr; gap: .9rem 3rem; margin: 1.5rem 0 0; }
-dt { color: var(--lilac); }
+dt { color: var(--quiet); }
 dd { margin: 0; font-family: var(--figures); }
 
 /* A very wide tile: the picture moves beside the numbers. */
@@ -104,7 +93,7 @@ dd { margin: 0; font-family: var(--figures); }
 
 /* A narrow tile: the sections move to a row along the top. */
 @media (max-width: 1099px) {
-  body { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+  body { grid-template: "side" auto "main" minmax(0, 1fr) / minmax(0, 1fr); }
   nav { flex-direction: row; align-items: center; padding: .9rem 1.25rem; }
   nav h1 { margin: 0 auto 0 .4rem; }
   dl { grid-template-columns: 1fr; gap: .15rem; }

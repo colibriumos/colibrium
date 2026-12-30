@@ -19,7 +19,10 @@ function restyle(name, value) {
 get("themes").addEventListener("change", ({ target }) => {
   if (target.value === "light") root.dataset.theme = "light"; else delete root.dataset.theme;
 });
-get("accents").addEventListener("change", ({ target }) => restyle("--accent", target.value));
+get("accents").addEventListener("change", ({ target }) => {
+  restyle("--accent", target.value);
+  restyle("--on-accent", target.value ? "#14101a" : "");
+});
 get("round").addEventListener("input", ({ target }) => restyle("--round", `${target.value}px`));
 get("blur").addEventListener("input", ({ target }) => {
   restyle("--glass-blur", `${target.value}px`);
@@ -91,3 +94,38 @@ const engine = [
 ];
 get("support").replaceChildren(...engine.map(([name, works]) =>
   Object.assign(document.createElement("clbr-row"), { label: name, state: works ? "Works" : "Missing", tone: works ? "good" : "bad" })));
+
+// A working list and detail view using only the kit.
+const sample = get("sample");
+const split = sample.querySelector("clbr-split");
+const tabs = sample.querySelectorAll("clbr-tabs button");
+const search = sample.querySelector("input");
+const rows = split.querySelectorAll("clbr-row");
+function dismiss() {
+  split.querySelector("aside")?.remove();
+  for (const row of rows) row.selected = false;
+}
+function filter() {
+  dismiss();
+  for (const row of rows) {
+    row.hidden = (tabs[1].ariaPressed === "true" && !row.hasAttribute("data-favorite"))
+      || !row.label.toLowerCase().includes(search.value.toLowerCase());
+  }
+  split.querySelector("clbr-list").mark();
+}
+for (const tab of tabs) tab.addEventListener("click", () => {
+  for (const button of tabs) button.ariaPressed = String(tab === button);
+  filter();
+});
+search.addEventListener("input", filter);
+split.addEventListener("dismiss", dismiss);
+split.addEventListener("act", ({ detail }) => {
+  const row = [...rows].find(row => row.value === detail.value);
+  const wasOpen = row.selected;
+  dismiss();
+  if (wasOpen) return;
+  row.selected = true;
+  const card = sample.querySelector("template").content.cloneNode(true);
+  card.querySelector("dd").textContent = row.label;
+  split.append(card);
+});

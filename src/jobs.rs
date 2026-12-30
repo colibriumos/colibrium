@@ -4,7 +4,9 @@
 //! the person's password nothing happens. One change runs at a time, and
 //! the hosts that follow it are told each step it reaches.
 use crate::{
-    access, app, aur, build,
+    access, app,
+    apps::Apps,
+    aur, build,
     packages::{self, Plan, Work},
     polkit::Expected,
     progress,
@@ -15,7 +17,6 @@ use serde_json::{Value, json};
 use std::{
     cell::{Cell, RefCell},
     ffi::OsStr,
-    path::PathBuf,
     rc::Rc,
 };
 
@@ -193,12 +194,7 @@ fn ask(work: Work, plan: &Plan, asker: &str) -> Ask {
 /// The name of the app whose host sent a request, if it is one of the
 /// desktop's and the person lets it change software. The agent checks this
 /// itself and does not take the host's word for it.
-async fn asker(
-    bus: &gio::DBusConnection,
-    sender: &str,
-    apps: &std::path::Path,
-    kind: &str,
-) -> Option<String> {
+async fn asker(bus: &gio::DBusConnection, sender: &str, apps: &Apps, kind: &str) -> Option<String> {
     let reply = bus.call_future(
         Some("org.freedesktop.DBus"),
         "/org/freedesktop/DBus",
@@ -212,8 +208,7 @@ async fn asker(
     let pid = reply.await.ok()?.child_value(0).get::<u32>()?;
     let cgroup = std::fs::read_to_string(format!("/proc/{pid}/cgroup")).ok()?;
     let id = app_of(&cgroup)?;
-    let root = apps.join(id);
-    let manifest = root.is_dir().then(|| access::manifest(&root))?;
+    let manifest = access::manifest(&apps.root(id)?);
     let store = access::Store::user()?;
     let allowed = access::verdict(&store, id, &manifest, kind) == access::Verdict::Run;
     allowed.then_some(manifest.name)
@@ -223,7 +218,7 @@ async fn asker(
 async fn change(
     bus: &gio::DBusConnection,
     sender: Option<&str>,
-    apps: &std::path::Path,
+    apps: &Apps,
     expected: &Expected,
     tell: &Tell,
     work: Work,
@@ -279,7 +274,7 @@ async fn change(
 async fn community(
     bus: &gio::DBusConnection,
     sender: Option<&str>,
-    apps: &std::path::Path,
+    apps: &Apps,
     expected: &Expected,
     tell: &Tell,
     seeker: &aur::Seeker,
@@ -476,7 +471,7 @@ impl Drop for Held {
 
 /// Answers on the session bus for as long as the returned id is kept.
 /// `apps` is the folder of installed apps, to name whoever asks.
-pub fn listen(apps: PathBuf, expected: Expected) -> gio::OwnerId {
+pub fn listen(apps: Apps, expected: Expected) -> gio::OwnerId {
     let node = gio::DBusNodeInfo::for_xml(INTERFACE).expect("expected a valid interface");
     let interface = node
         .lookup_interface(CALLS)
@@ -589,7 +584,7 @@ pub fn listen(apps: PathBuf, expected: Expected) -> gio::OwnerId {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::fs;
+    use std::{fs, path::PathBuf};
 
     /// The waiting step with a stand-in for pacman, which writes down what
     /// it was told and fails when told to install `broken`. Gives the

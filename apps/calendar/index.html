@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Calendar</title>
+<link rel="stylesheet" href="/desktop.css">
+<link rel="stylesheet" href="app.css">
+<main class="clbr-popup">
+  <header>
+    <button id="period" aria-controls="dates" aria-expanded="false">
+      <span id="month"></span><span id="year"></span><clbr-icon aria-hidden="true"></clbr-icon>
+    </button>
+    <button id="previous" aria-label="Previous month"><clbr-icon aria-hidden="true"></clbr-icon></button>
+    <button id="next" aria-label="Next month"><clbr-icon aria-hidden="true"></clbr-icon></button>
+  </header>
+  <section id="dates" aria-label="Days">
+    <div id="weekdays" aria-hidden="true"></div>
+    <div id="grid" role="group" aria-labelledby="period"></div>
+  </section>
+  <footer>
+    <div aria-live="polite" aria-atomic="true">
+      <strong id="selected"></strong>
+      <p id="detail"></p>
+    </div>
+    <button id="today"><clbr-icon aria-hidden="true"></clbr-icon>Today</button>
+  </footer>
+</main>
+<script type="module" src="app.js"></script>

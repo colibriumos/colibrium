@@ -6,20 +6,20 @@
 <link rel="stylesheet" href="/desktop.css">
 <link rel="stylesheet" href="app.css">
 <body>
-  <nav aria-label="Places">
-    <h1>Software</h1>
-    <button type="button" data-place="find" aria-current="page">Find</button>
-    <button type="button" data-place="have">On this computer</button>
-  </nav>
-
   <header>
-    <input type="search" id="query" aria-label="Search" placeholder="Search apps and packages" autocomplete="off" spellcheck="false" autofocus>
-    <output id="count" aria-live="polite"></output>
+    <clbr-toolbar>
+      <h1><clbr-icon name="package"></clbr-icon>Software</h1>
+      <clbr-tabs aria-label="Places">
+        <button data-place="find" aria-pressed="true"><clbr-icon name="compass"></clbr-icon> Explore</button>
+        <button data-place="have" aria-pressed="false"><clbr-icon name="monitor"></clbr-icon> Installed</button>
+      </clbr-tabs>
+      <clbr-search>
+        <clbr-icon name="search"></clbr-icon>
+        <input type="search" id="query" aria-label="Search apps and packages" placeholder="Search apps and packages" autocomplete="off" spellcheck="false" autofocus>
+      </clbr-search>
+    </clbr-toolbar>
   </header>
-
-  <main>
-    <software-view></software-view>
-  </main>
+  <main><software-view></software-view></main>
   <script type="module" src="app.js"></script>
 </body>
 </html>

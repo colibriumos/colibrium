@@ -1,4 +1,4 @@
-//! Notifications the desktop keeps until they are dismissed. The host of
+//! Session notifications outlive their banners. The host of
 //! the app that sends one writes it here, and the host of the app that shows
 //! them reads here. Pages pass nothing to each other.
 use serde_json::{Value, json};
@@ -47,6 +47,20 @@ fn plain(text: &str, most: usize, lines: bool) -> String {
         c => c,
     };
     text.trim().chars().map(kept).take(most).collect()
+}
+
+// A timeout in the corner and a click in the drawer can arrive together.
+// Serialize updates across hosts. Readers see whole files by atomic rename.
+fn lock(dir: &Path) -> io::Result<fs::File> {
+    let held = fs::File::open(dir)?;
+    held.lock()?;
+    Ok(held)
+}
+
+fn write(dir: &Path, id: &str, note: &Value) -> io::Result<()> {
+    let draft = dir.join(format!(".{id}"));
+    fs::write(&draft, note.to_string())?;
+    fs::rename(draft, dir.join(format!("{id}.json")))
 }
 
 /// Everything kept, oldest first, each with its id.
@@ -105,17 +119,18 @@ fn keep(
         return Err(io::ErrorKind::InvalidInput.into());
     }
     ready(dir)?;
+    let _held = lock(dir)?;
     let name = plain(name, TITLE, false);
     let notes = kept(dir);
     let same = |note: &&(String, Value)| note.1["app"] == json!(app) && note.1["name"] == name;
     let mine: Vec<&(String, Value)> = notes.iter().filter(same).collect();
     let over = (mine.len() + 1).saturating_sub(EACH);
     for (id, _) in mine.iter().take(over) {
-        dismiss(dir, id);
+        remove(dir, id)?;
     }
     let notes = kept(dir);
     for (id, _) in notes.iter().take((notes.len() + 1).saturating_sub(KEPT)) {
-        dismiss(dir, id);
+        remove(dir, id)?;
     }
     static MADE: AtomicU32 = AtomicU32::new(0);
     let now = SystemTime::now().duration_since(UNIX_EPOCH);
@@ -132,26 +147,95 @@ fn keep(
     if stays {
         note["stays"] = true.into();
     }
-    // The file appears whole, in one step, under its final name.
-    let draft = dir.join(format!(".{id}"));
-    fs::write(&draft, note.to_string())?;
-    fs::rename(draft, dir.join(format!("{id}.json")))?;
+    write(dir, &id, &note)?;
     Ok(id)
 }
 
-/// Everything kept, newest first: [{ id, app, name, title, body, time }].
-/// One that stays until it is taken away also has `stays`.
+/// Only banners that still need to be shown, newest first.
 pub fn list(dir: &Path) -> Value {
-    let with_id = |(id, mut note): (String, Value)| {
-        note["id"] = id.into();
-        note
-    };
-    kept(dir).into_iter().rev().map(with_id).collect()
+    entries(dir, false)
 }
 
-/// Takes a notification away. False if there is none by that id.
+/// Recent notifications, including banners that have timed out.
+pub fn history(dir: &Path) -> Value {
+    entries(dir, true)
+}
+
+/// Banners that timed out still count until read or cleared.
+pub(crate) fn unread(dir: &Path) -> usize {
+    kept(dir)
+        .iter()
+        .filter(|(_, item)| item.is_object() && item["read"] != true)
+        .count()
+}
+
+fn entries(dir: &Path, history: bool) -> Value {
+    kept(dir)
+        .into_iter()
+        .rev()
+        .filter_map(|(id, mut note)| {
+            let object = note.as_object_mut()?;
+            let quiet = object.remove("quiet") == Some(Value::Bool(true));
+            if history {
+                object.entry("read").or_insert(false.into());
+            } else if quiet {
+                return None;
+            } else {
+                object.remove("read");
+            }
+            object.insert("id".into(), id.into());
+            Some(note)
+        })
+        .collect()
+}
+
+fn remove(dir: &Path, id: &str) -> io::Result<()> {
+    fs::remove_file(dir.join(format!("{id}.json")))
+}
+
+/// A sender withdrawing a notice, or a person dismissing one, removes it.
 pub fn dismiss(dir: &Path, id: &str) -> bool {
-    known(id) && fs::remove_file(dir.join(format!("{id}.json"))).is_ok()
+    let Ok(_held) = lock(dir) else { return false };
+    known(id) && remove(dir, id).is_ok()
+}
+
+#[derive(Clone, Copy)]
+pub enum Change {
+    Expire,
+    Read,
+    Unread,
+    Clear,
+}
+
+/// Apply only to ids the caller saw, even if more arrive before a bulk
+/// action. Expiry never undoes a read. Marking unread cannot replay a toast.
+pub fn change(dir: &Path, ids: &[&str], change: Change) -> io::Result<()> {
+    if ids.len() > KEPT || !ids.iter().all(|id| known(id)) {
+        return Err(io::ErrorKind::InvalidInput.into());
+    }
+    let _held = lock(dir)?;
+    for id in ids {
+        let mut note: Value = match fs::read(dir.join(format!("{id}.json"))) {
+            Ok(data) => serde_json::from_slice(&data)?,
+            Err(e) if e.kind() == io::ErrorKind::NotFound => continue,
+            Err(e) => return Err(e),
+        };
+        if matches!(change, Change::Clear) {
+            remove(dir, id)?;
+            continue;
+        }
+        if !note.is_object() {
+            return Err(io::ErrorKind::InvalidData.into());
+        }
+        if !matches!(change, Change::Expire) {
+            note["read"] = matches!(change, Change::Read).into();
+        }
+        if note["stays"] != true && !matches!(change, Change::Unread) {
+            note["quiet"] = true.into();
+        }
+        write(dir, id, &note)?;
+    }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -180,6 +264,51 @@ mod tests {
         assert!(!dismiss(&dir, &first));
         assert_eq!(list(&dir).as_array().unwrap().len(), 1);
         fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn expiry_keeps_unread_history_without_replaying_a_banner() {
+        let dir = dir("expiry");
+        let id = post(&dir, None, "App", "New mail", "").unwrap();
+        let ids = [id.as_str()];
+        assert_eq!(unread(&dir), 1);
+        change(&dir, &ids, Change::Expire).unwrap();
+        assert_eq!(unread(&dir), 1);
+        assert_eq!(list(&dir), json!([]));
+        assert_eq!(history(&dir)[0]["read"], false);
+        change(&dir, &ids, Change::Read).unwrap();
+        change(&dir, &ids, Change::Expire).unwrap();
+        assert_eq!(history(&dir)[0]["read"], true);
+        assert_eq!(unread(&dir), 0);
+        change(&dir, &ids, Change::Unread).unwrap();
+        assert_eq!(unread(&dir), 1);
+        assert_eq!(history(&dir)[0]["read"], false);
+        assert_eq!(list(&dir), json!([]));
+        assert!(dismiss(&dir, &id));
+        change(&dir, &ids, Change::Read).unwrap();
+        assert_eq!(history(&dir), json!([]));
+        assert_eq!(unread(&dir), 0);
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn bulk_changes_only_affect_the_snapshot_and_leave_pinned_banners_visible_on_read() {
+        let dir = dir("bulk");
+        let a = pin(&dir, None, "App", "Pinned", "").unwrap();
+        let b = post(&dir, None, "App", "Earlier", "").unwrap();
+        let ids = [a.as_str(), b.as_str()];
+        let c = post(&dir, None, "App", "Later", "").unwrap();
+        assert!(change(&dir, &[&a, "../1"], Change::Clear).is_err());
+        assert!(change(&dir, &[a.as_str(); KEPT + 1], Change::Clear).is_err());
+        change(&dir, &ids, Change::Read).unwrap();
+        assert_eq!(list(&dir)[1]["id"], a);
+        assert_eq!(list(&dir).as_array().unwrap().len(), 2);
+        assert_eq!(history(&dir)[0]["read"], false);
+        change(&dir, &ids, Change::Clear).unwrap();
+        change(&dir, &ids, Change::Expire).unwrap();
+        assert_eq!(history(&dir).as_array().unwrap().len(), 1);
+        assert_eq!(history(&dir)[0]["id"], c);
+        fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]

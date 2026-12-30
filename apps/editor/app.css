@@ -1,0 +1,54 @@
+/* The same surface continues behind the icons. Keep the first line and
+   Monaco's Find widget below their hit targets, including while scrolling. */
+body > main {
+  grid-area: 1 / 1 / -1 / -1; min-width: 0; min-height: 0; overflow: hidden;
+  padding: calc(2rem + var(--space-1)) 0 0;
+}
+#stage { height: 100%; min-width: 0; }
+#stage.text { cursor: text; }
+#stage.says { display: grid; place-items: center; padding: var(--space-5); overflow: auto; }
+.waits { color: var(--quiet); }
+
+#state { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+#save:enabled { color: var(--accent); }
+#save:enabled::after {
+  content: ""; position: absolute; top: var(--space-1); right: var(--space-1);
+  width: .35rem; height: .35rem; border-radius: 50%; background: currentColor;
+}
+#save { position: relative; }
+dialog.clbr-ask h2 { overflow-wrap: anywhere; }
+@media (max-width: 26rem) {
+  dialog.clbr-ask { width: calc(100vw - var(--space-5)); padding: var(--space-3); }
+  dialog.clbr-ask .answers { gap: var(--space-1); flex-wrap: wrap; margin-top: var(--space-3); }
+  dialog.clbr-ask button { padding: var(--space-2) .35rem; font-size: var(--text-caption); white-space: nowrap; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  #save:enabled::after { animation: change var(--calm) var(--settle); }
+  @keyframes change { from { transform: scale(0); } }
+}
+
+/* Monaco keeps its icons inside its stylesheet, where a page of an app
+   may not load a font from. The same file is beside it, and this later
+   rule is the one that counts. */
+@font-face { font-family: codicon; font-display: block; src: url("monaco/codicon.ttf") format("truetype"); }
+
+/* The desktop's rules for fields, buttons and links are not meant for the
+   editor's own. What Monaco does not set itself goes back to plain. */
+:where(.monaco-editor, .monaco-aria-container, .context-view) :where(textarea, input, button, select, a) { all: revert; }
+
+/* Its words are set in the desktop's letters, and what floats over the
+   text (find, the menu, the list of commands) has the look's corners,
+   edge and blur. */
+.monaco-editor, .monaco-editor .monaco-menu, .monaco-editor .quick-input-widget, .monaco-editor .find-widget {
+  --monaco-monospace-font: var(--figures);
+  font-family: var(--text);
+}
+.monaco-editor .find-widget, .monaco-editor .quick-input-widget, .monaco-editor .suggest-widget, .monaco-editor .monaco-hover,
+.monaco-menu-container, .monaco-menu-container > .monaco-scrollable-element, .monaco-menu-container .monaco-menu {
+  border-radius: var(--round-large);
+}
+.monaco-menu-container { overflow: hidden; font-family: var(--text); }
+.monaco-editor .find-widget { border-radius: 0 0 var(--round-large) var(--round-large); }
+.monaco-editor .monaco-inputbox, .monaco-editor .monaco-action-bar .action-item { border-radius: var(--round); }
+/* The layer that holds what floats takes no room and no presses of its own. */
+.monaco-editor.floats { position: fixed; inset: 0 auto auto 0; width: 0; height: 0; z-index: 30; background: none; }

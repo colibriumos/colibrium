@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Colibrium Assistant</title>
+<link rel="stylesheet" href="/desktop.css">
+<link rel="stylesheet" href="sidebar.css">
+<main>
+  <header>
+    <div class="bar">
+      <button id="choose" class="plain" popovertarget="agents" aria-label="Choose agent" disabled>
+        <clbr-icon name="sparkles"></clbr-icon><strong>Finding agents…</strong>
+        <span class="plan" hidden></span><clbr-icon name="chevron-down"></clbr-icon>
+      </button>
+      <button class="plain icon" id="refresh" title="Refresh agents and usage" aria-label="Refresh agents and usage"><clbr-icon name="refresh-cw"></clbr-icon></button>
+      <button class="plain icon" id="new" title="New conversation" aria-label="New conversation" disabled><clbr-icon name="square-pen"></clbr-icon></button>
+    </div>
+    <div id="limits" aria-label="Subscription usage"></div>
+    <div id="agents" popover></div>
+  </header>
+  <section id="thread" aria-label="Conversation">
+    <div id="welcome">
+      <div class="flight" aria-hidden="true">
+        <svg viewBox="0 0 320 124" fill="none">
+          <g id="wings" stroke="currentColor" stroke-width=".8"></g>
+          <g fill="currentColor"><circle cx="75" cy="40" r="2"/><circle cx="241" cy="82" r="2.5"/><circle cx="222" cy="25" r="1.5"/></g>
+        </svg>
+        <img src="/colibrium.png" alt="">
+      </div>
+      <h1>How can I help?</h1>
+      <p>Ask me about your Colibrium desktop.</p>
+      <div id="ideas">
+        <button class="plain"><clbr-icon name="palette"></clbr-icon>Personalize my theme<clbr-icon name="arrow-up-right"></clbr-icon></button>
+        <button class="plain"><clbr-icon name="keyboard"></clbr-icon>Show me useful shortcuts<clbr-icon name="arrow-up-right"></clbr-icon></button>
+        <button class="plain"><clbr-icon name="app-window"></clbr-icon>Build a sidebar app<clbr-icon name="arrow-up-right"></clbr-icon></button>
+      </div>
+    </div>
+    <div id="messages" role="log" aria-live="polite"></div>
+    <p id="working" role="status" hidden><clbr-icon name="sparkles"></clbr-icon><span></span></p>
+    <p id="problem" role="alert" hidden></p>
+  </section>
+  <footer>
+    <form>
+      <textarea rows="2" maxlength="6000" aria-label="Message" placeholder="Ask about Colibrium…" disabled></textarea>
+      <div class="bar options">
+        <button class="plain setting" type="button" id="model" popovertarget="models" disabled>
+          <clbr-icon name="box"></clbr-icon><span>Model</span><clbr-icon name="chevron-up"></clbr-icon>
+        </button>
+        <button class="plain setting" type="button" id="effort" popovertarget="efforts" disabled>
+          <clbr-icon name="gauge"></clbr-icon><span>Effort</span><clbr-icon name="chevron-up"></clbr-icon>
+        </button>
+        <button class="plain" type="button" id="context" popovertarget="skills" aria-label="Colibrium skills" title="Colibrium skills"><clbr-icon name="layers"></clbr-icon><span>Skills</span></button>
+        <button class="primary icon" type="submit" id="send" aria-label="Send message" title="Send message" disabled><clbr-icon name="arrow-up"></clbr-icon></button>
+      </div>
+    </form>
+    <div id="models" popover class="settings" aria-label="Model">
+      <strong>Model</strong>
+      <input type="search" id="filter" placeholder="Find a model" aria-label="Find a model" autocomplete="off" spellcheck="false">
+      <div class="choices"></div>
+    </div>
+    <div id="efforts" popover class="settings" aria-label="Reasoning effort">
+      <strong>Reasoning effort</strong>
+      <div class="choices"></div>
+    </div>
+    <div id="skills" popover>
+      <strong>Colibrium skills</strong>
+      <p>Each message includes the desktop guide, six project skills and recent turns from this agent’s conversation.</p>
+      <ul><li>Apps</li><li>Appearance</li><li>Permissions</li><li>Releases</li><li>Top bar</li><li>Sidebar</li></ul>
+      <p id="reach">Advice only. This agent has no Colibrium controls here. Your CLI handles sign-in and sends the conversation to its provider.</p>
+    </div>
+    <small id="hint">Enter to send · Shift + Enter for a new line</small>
+  </footer>
+</main>
+<script type="module" src="sidebar.js"></script>
+</html>

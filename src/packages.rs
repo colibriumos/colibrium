@@ -700,6 +700,17 @@ impl Catalog {
         })
     }
 
+    /// A short collection in the order requested, omitting missing packages.
+    pub fn lookup(&self, names: &[String]) -> Value {
+        names
+            .iter()
+            .filter_map(|name| {
+                let package = self.packages.iter().find(|p| p.name == *name)?;
+                Some(self.row(package, self.face(name)))
+            })
+            .collect()
+    }
+
     /// The packages that match every word typed, best first: up to `limit`
     /// apps and up to `limit` packages that are not apps.
     pub fn search(&self, query: &str, limit: usize) -> Value {
@@ -809,6 +820,11 @@ fn matches(app: &App, whole: &str, words: &[&str]) -> Option<Score> {
     }
     if app.package == whole {
         return Some(95);
+    }
+    // A generic browser search should prefer web browsers to, for
+    // example, an icon browser. Exact names above still win.
+    if whole == "browser" && app.words.iter().any(|word| word == "webbrowser") {
+        return Some(90);
     }
     let summary = app.summary.to_lowercase();
     let each = |word: &&str| -> Option<Score> {
@@ -1010,6 +1026,16 @@ extra/webbrowser-thing 1-1
             "LibreOffice branch which contains new features"
         );
         assert!(packages[4].chosen && !packages[1].chosen);
+    }
+
+    #[test]
+    fn collections_keep_order_and_skip_missing_packages() {
+        let catalog = sample();
+        let rows = catalog.lookup(&["ripgrep".into(), "missing".into(), "firefox".into()]);
+        assert_eq!(rows.as_array().unwrap().len(), 2);
+        assert_eq!(rows[0]["package"], "ripgrep");
+        assert_eq!(rows[1]["installed"], true);
+        assert_eq!(matches(&catalog.apps[0], "browser", &["browser"]), Some(90));
     }
 
     #[test]
