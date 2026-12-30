@@ -1,0 +1,118 @@
+# Flea, the file manager that comes with Colibrium, as a package for Arch
+# Linux in the desktop's own repository:
+#
+#   make flea-package
+#
+# Flea is not Colibrium's. It is made at github.com/thisisgm/flea, under
+# the MIT license, and is not among Arch Linux's packages. This recipe
+# builds nothing: it takes the release its maker built, checks it against
+# the checksum written here, and lays its files out under /usr, where they
+# are root's. The window every program picks a file in is Flea's, and the
+# session starts that part by itself, outside any wrapper. So it must not
+# lie where a program can write it, which a copy in a home folder does.
+#
+# A new Flea is a new `pkgver` and the checksum of that release, read from
+# the SHASUMS256.txt beside it.
+#
+# The files are the ones Flea's own `make install` lays out, without two
+# things. Its AirDrop service runs as the system with a say over the
+# network, and changes what NetworkManager looks after: that is left out
+# until someone asks for it. The command `flea-airdrop` is there, as in a
+# copy Flea installs by itself. And the links into Omarchy's shell lead
+# nowhere on this desktop.
+pkgname=flea
+pkgver=0.6.1
+pkgrel=1
+pkgdesc='Fast, keyboard-first file manager, as its maker released it'
+arch=('x86_64')
+url='https://github.com/thisisgm/flea'
+license=('Apache-2.0' 'BSD-2-Clause' 'BSD-3-Clause' 'CC0-1.0' 'ISC' 'MIT' 'OFL-1.1' 'Unicode-3.0' 'Zlib')
+depends=(
+    # What its programs are built against, and what draws.
+    'glibc' 'gcc-libs' 'wayland' 'libxcb' 'libxkbcommon' 'libxkbcommon-x11' 'fontconfig'
+    'libglvnd' 'vulkan-icd-loader' 'vulkan-driver'
+    # The window to pick a file in, "show in folder", and its other helpers.
+    'python' 'python-gobject' 'glib2' 'xdg-utils' 'shared-mime-info' 'hicolor-icon-theme'
+    # A stick or a disk that is plugged in, the trash, and places on the network.
+    'udisks2' 'gvfs' 'util-linux'
+    # Pictures and PDFs shown beside the list.
+    'libheif' 'libjpeg-turbo' 'poppler-glib'
+)
+optdepends=(
+    'ripgrep: search inside files'
+    'bat: text shown with colour beside the list'
+    'jq: JSON shown beside the list'
+    'mpv: video and sound played beside the list'
+    'ffmpegthumbnailer: small pictures of videos'
+    'ffmpeg: what a video or a song says of itself'
+    'imagemagick: pictures changed to another kind'
+    'libreoffice: office files shown beside the list'
+    'qt6-declarative: web pages shown beside the list'
+    'qt6-webengine: web pages shown beside the list'
+    'quickjs-ng: plugins written in JavaScript'
+    'bubblewrap: plugins and previews held apart'
+    'libarchive: archives listed and unpacked'
+    '7zip: 7z archives'
+    'gvfs-mtp: phones and cameras'
+    'gvfs-gphoto2: cameras'
+    'gvfs-afc: iPhones'
+    'usbmuxd: iPhones'
+    'gvfs-smb: shared folders of Windows computers'
+    'gvfs-nfs: shared folders over NFS'
+    'gvfs-dnssd: computers found on the network'
+    'expect: passwords for places on the network'
+    'wl-clipboard: files copied to other programs'
+    'xdg-terminal-exec: a terminal opened in the folder'
+    'zoxide: folders you go to often, in the path bar'
+)
+# Each of these has /usr/bin/flea too. mutt is a mail program with a tool of that name.
+conflicts=('flea-bin' 'flea-git' 'mutt')
+# The programs were stripped when they were built.
+options=('!strip' '!debug')
+source=("flea-v$pkgver-linux-x86_64.tar.gz::$url/releases/download/v$pkgver/flea-v$pkgver-linux-x86_64.tar.gz")
+sha256sums=('51f8f71e1c9eea5aa998c3e22cc9b2535f96e8a65644f7a11eb0d21831eb7aab')
+
+package() {
+    cd "flea-$pkgver-linux-x86_64"
+    install -Dm755 flea flea-gui flea-airdrop -t "$pkgdir/usr/bin"
+    install -Dm755 tools/flea-gio-auth tools/flea-udisks tools/flea-portal tools/flea-filemanager1 \
+        tools/flea-mpris -t "$pkgdir/usr/lib/flea"
+    install -Dm644 tools/flea_helper.py tools/flea_portal_request.py tools/flea_udisks_properties.py \
+        tools/flea_udisks_volume.py -t "$pkgdir/usr/lib/flea"
+    # Who draws the window to pick a file in, and what the session starts for it.
+    install -Dm644 packaging/flea.portal -t "$pkgdir/usr/share/xdg-desktop-portal/portals"
+    install -Dm644 packaging/org.freedesktop.impl.portal.desktop.flea.service \
+        packaging/com.thisisgm.flea.FileManager1.service -t "$pkgdir/usr/share/dbus-1/services"
+    install -Dm644 packaging/com.thisisgm.flea.desktop -t "$pkgdir/usr/share/applications"
+    install -Dm644 packaging/com.thisisgm.flea.metainfo.xml -t "$pkgdir/usr/share/metainfo"
+    install -Dm644 packaging/com.thisisgm.flea.svg packaging/com.thisisgm.flea-logo.svg \
+        -t "$pkgdir/usr/share/icons/hicolor/scalable/apps"
+    install -Dm644 LICENSE THIRD-PARTY-LICENSES.txt -t "$pkgdir/usr/share/licenses/$pkgname"
+    # Said when the package is removed: what stays in each person's settings.
+    install -Dm644 packaging/flea.hook -t "$pkgdir/usr/share/libalpm/hooks"
+
+    # What it draws with, read from /usr/share/flea.
+    install -Dm644 ui/qmldir ui/*.qml ui/*.js -t "$pkgdir/usr/share/flea/ui"
+    install -Dm644 ui/js/*.js ui/js/*.mjs -t "$pkgdir/usr/share/flea/ui/js"
+    install -Dm644 ui/vendor/*.mjs -t "$pkgdir/usr/share/flea/ui/vendor"
+    install -Dm644 ui/vendor/LICENSES/* -t "$pkgdir/usr/share/flea/ui/vendor/LICENSES"
+    install -Dm644 ui/boot/shell.qml ui/boot/picker.qml ui/boot/fleatab.qml ui/boot/tabtearoff.qml \
+        -t "$pkgdir/usr/share/flea/ui/boot"
+    install -Dm644 shelf/manifest.json shelf/README.md shelf/*.qml shelf/*.js -t "$pkgdir/usr/share/flea/shelf"
+    # The release's own list of the plugins it comes with. The script is
+    # part of what the checksum above covers.
+    sh packaging/install-bundled-plugins.sh examples/plugins "$pkgdir/usr/share/flea/plugins"
+    local words
+    for words in i18n/*/flea.json; do
+        install -Dm644 "$words" "$pkgdir/usr/share/flea/$words"
+    done
+    # Flea compares this with a person's copy of the same file.
+    sed -i "s/^  \"version\": \"[^\"]*\",\$/  \"version\": \"$pkgver-$pkgrel\",/" "$pkgdir/usr/share/flea/shelf/manifest.json"
+    grep -qF "  \"version\": \"$pkgver-$pkgrel\"," "$pkgdir/usr/share/flea/shelf/manifest.json"
+
+    # Nothing of the service that was left out, and nothing that the
+    # session starts from a place a program can write.
+    ! find "$pkgdir" -name '*airdropd*' | grep -q .
+    grep -qx 'Exec=/usr/lib/flea/flea-portal' "$pkgdir/usr/share/dbus-1/services/org.freedesktop.impl.portal.desktop.flea.service"
+    grep -qx 'Exec=/usr/lib/flea/flea-filemanager1' "$pkgdir/usr/share/dbus-1/services/com.thisisgm.flea.FileManager1.service"
+}

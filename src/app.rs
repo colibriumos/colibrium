@@ -4704,8 +4704,27 @@ impl Blank {
         if desk.backend.get().is_none() {
             follow_look(&self.view);
         }
+        // A page that asks for the whole screen gets it only in a tile of
+        // an app that came with the desktop. Any other fills its own
+        // window, and the person is told how to give it the screen.
+        if !(tile && desk.apps().ours(&desk.id)) {
+            let desk = desk.clone();
+            self.view.connect_enter_fullscreen(move |_| {
+                desk.say("screen", &kept_in(&desk.name()), None);
+                true
+            });
+        }
         self.view
     }
+}
+
+/// What the person is told when a page asked for the whole screen and
+/// was kept in its window.
+fn kept_in(name: &str) -> String {
+    format!(
+        "{name} asked for the whole screen and was kept in its window. \
+         Press Super + F to give it the screen yourself."
+    )
 }
 
 /// A web view for one app, built when it is asked for.

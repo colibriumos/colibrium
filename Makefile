@@ -38,9 +38,14 @@ console:
 
 # The package for Arch Linux, made from this tree: packaging/colibrium-<version>-x86_64.pkg.tar.zst.
 # On a computer it is installed with: sudo pacman -U <that file>
-.PHONY: package
+.PHONY: package flea-package
 package:
 	cd packaging && makepkg --force
+
+# Flea, which the desktop's package needs. Nothing is built: its maker's
+# release is laid out as a package.
+flea-package:
+	cd packaging/flea && makepkg --force --nodeps
 
 .PHONY: web-check web-libs
 web-check:
@@ -124,6 +129,7 @@ web-check:
 	sh -n tools/stage
 	sh -n tools/repo
 	bash -n packaging/PKGBUILD
+	bash -n packaging/flea/PKGBUILD
 	grep -qx "version = \"$$(sed -n 's/^pkgver=//p' packaging/PKGBUILD)\"" Cargo.toml
 	cargo fmt --check
 	cargo test --locked --release --all-features

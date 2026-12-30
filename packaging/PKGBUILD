@@ -33,6 +33,9 @@ depends=(
     'xdg-desktop-portal' 'xdg-desktop-portal-gtk' 'glib2' 'dconf' 'gsettings-desktop-schemas'
     # A file opened anywhere finds the app that shows it.
     'xdg-utils' 'desktop-file-utils' 'shared-mime-info'
+    # The file manager, whose window every program picks a file in. It is
+    # not Arch Linux's: packaging/flea makes it, for the same repository.
+    'flea'
     # Type, and the terminal on Super + Return.
     'ttf-dejavu' 'adwaita-fonts' 'ghostty' 'vte4' 'python'
     'systemd' 'util-linux' 'kbd'

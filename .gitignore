@@ -2,6 +2,9 @@
 /target/
 /packaging/src/
 /packaging/pkg/
+/packaging/flea/src/
+/packaging/flea/pkg/
+/packaging/flea/*.tar.gz
 *.pkg.tar.zst
 
 # What editors, tools and systems leave behind.

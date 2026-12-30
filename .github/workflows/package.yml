@@ -1,10 +1,13 @@
-# Makes the Arch Linux package from every commit that is published, in a
-# clean Arch Linux that has nothing but what the package names. The same
-# steps as `make package` on a computer, with what a build needs brought in.
+# Makes the Arch Linux packages from every commit that is published, in a
+# clean Arch Linux that has nothing but what the packages name. The same
+# steps as `make flea-package` and `make package` on a computer, with what
+# a build needs brought in. There are two: Colibrium, and Flea, the file
+# manager it needs, which Arch Linux does not have.
 #
-# Run by hand with "release" ticked, it also signs that package and puts it
+# Run by hand with "release" ticked, it also signs what is new and puts it
 # in the package repository: the files of the release named `repo`, which
-# pacman reads. A version is released once and never changed.
+# pacman reads. A version is released once and never changed: a package
+# that is there already is taken from there as it is.
 name: package
 
 on:
@@ -37,6 +40,16 @@ jobs:
           echo 'build ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/build
           chown -R build:build .
 
+      # Nothing is built: the release Flea's maker built is checked against
+      # the checksum in the recipe and laid out as a package.
+      - name: Make the Flea package
+        run: su build -c 'cd packaging/flea && PACKAGER="Colibrium <https://github.com/colibriumos>" makepkg --nodeps --force'
+
+      - name: Install it, bringing in what it names
+        run: |
+          pacman -U --noconfirm packaging/flea/flea-[0-9]*.pkg.tar.zst
+          pacman -Qkk flea
+
       - name: Make the package, bringing in what it names
         run: su build -c 'cd packaging && PACKAGER="Colibrium <https://github.com/colibriumos>" makepkg --syncdeps --noconfirm --force'
 
@@ -45,10 +58,15 @@ jobs:
           pacman -U --noconfirm packaging/colibrium-[0-9]*.pkg.tar.zst
           pacman -Qkk colibrium
 
+      - name: Put the two side by side
+        run: |
+          mkdir packages
+          cp packaging/colibrium-[0-9]*.pkg.tar.zst packaging/flea/flea-[0-9]*.pkg.tar.zst packages/
+
       - uses: actions/upload-artifact@v4
         with:
           name: colibrium-package
-          path: packaging/colibrium-*.pkg.tar.zst
+          path: packages/*.pkg.tar.zst
           if-no-files-found: error
 
   release:
@@ -72,16 +90,31 @@ jobs:
           name: colibrium-package
           path: repo
 
-      - name: Refuse a version that was released before
+      # A package that was released is never changed. Where the repository
+      # has one of these already, its file and its signature are taken
+      # from there in place of what this run made.
+      - name: Take what was released before as it is
         run: |
-          package=$(basename repo/colibrium-[0-9]*.pkg.tar.zst)
-          if gh release view repo --json assets --jq '.assets[].name' 2>/dev/null | grep -qxF "$package"; then
-            echo "$package is in the package repository already. Give the package a new version." >&2
+          released=$(gh release view repo --json assets --jq '.assets[].name' 2>/dev/null || true)
+          new=0
+          for package in repo/*.pkg.tar.zst; do
+            name=$(basename "$package")
+            if printf '%s\n' "$released" | grep -qxF "$name"; then
+              printf '%s\n' "$released" | grep -qxF "$name.sig" || { echo "$name is in the package repository without its signature." >&2; exit 1; }
+              gh release download repo --dir repo --clobber --pattern "$name" --pattern "$name.sig"
+              echo "$name: as released before"
+            else
+              new=$((new + 1))
+              echo "$name: new"
+            fi
+          done
+          if [ "$new" -eq 0 ]; then
+            echo "Every package is in the package repository already. Give one a new version." >&2
             exit 1
           fi
 
       # The key is given to this one step and to nothing else in the run.
-      - name: Sign the package and the list of what is there
+      - name: Sign what is new and the list of what is there
         env:
           PACKAGE_SIGNING_KEY: ${{ secrets.PACKAGE_SIGNING_KEY }}
         run: tools/repo repo

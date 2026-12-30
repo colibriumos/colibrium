@@ -21,7 +21,8 @@ use crate::{
     programs::{ENDING, Program},
 };
 use std::{
-    ffi::OsString,
+    collections::{BTreeMap, BTreeSet},
+    ffi::{OsStr, OsString},
     path::{Path, PathBuf},
 };
 
@@ -44,6 +45,9 @@ const SYSTEM: [&str; 2] = ["/usr/share/applications", "/usr/local/share/applicat
 /// The folder, among the person's settings and among what they installed,
 /// that says who answers a program asking the system for something.
 const PORTALS: &str = "xdg-desktop-portal";
+
+/// Where, among one start's own files, the views lie that hold folders in place.
+const HELD: &str = "held";
 
 /// The system bus, where a program looks for it.
 const SYSTEM_BUS: &str = "/run/dbus/system_bus_socket";
@@ -179,6 +183,8 @@ pub struct Places {
     pub open: Vec<PathBuf>,
     /// What it sees as empty folders.
     pub hidden: Vec<PathBuf>,
+    /// The folders above those, which it may not move or take away.
+    pub held: Vec<PathBuf>,
     /// The display's name inside, such as `wayland-1`.
     pub display: String,
 }
@@ -193,6 +199,7 @@ impl Places {
             guarded: guard.closed,
             open: guard.open,
             hidden: guard.hidden,
+            held: guard.held,
             display: display.to_owned(),
         }
     }
@@ -206,6 +213,27 @@ pub struct Guard {
     pub open: Vec<PathBuf>,
     /// What it may not even read.
     pub hidden: Vec<PathBuf>,
+    /// The folders above all of those, inside the person's own folder.
+    /// The program writes in them as before, and may not move one or take
+    /// it away: with a folder above moved aside and a new one made in its
+    /// place, everything under it would be the program's to write.
+    pub held: Vec<PathBuf>,
+}
+
+/// The folders between `home` and each of `kept`, without `home`, without
+/// what is kept itself, and each of them once.
+fn above(home: &Path, kept: &[&PathBuf]) -> Vec<PathBuf> {
+    let mut all = BTreeSet::new();
+    for place in kept.iter().filter(|place| place.starts_with(home)) {
+        let inside = place.ancestors().skip(1);
+        all.extend(
+            inside
+                .take_while(|folder| *folder != home)
+                .map(Path::to_owned),
+        );
+    }
+    all.retain(|folder| !kept.contains(&folder));
+    all.into_iter().collect()
 }
 
 /// What a wrapped program may read and not write: the desktop's own files
@@ -252,12 +280,21 @@ pub fn guard(desktop: &Path, said: impl Fn(&str) -> Option<OsString>) -> Option<
         data.join("dbus-1"),
     ]);
     let sites = crate::site::FOLDER;
+    let hidden = vec![
+        place::folder(Kind::State, &said)?.join(sites),
+        place::folder(Kind::Cache, &said)?.join(sites),
+    ];
+    // A session that does not say where the person's own folder is has
+    // said where each of the others is, and those are held as they are.
+    let home = said("HOME")
+        .map(PathBuf::from)
+        .filter(|home| home.is_absolute());
+    let kept: Vec<&PathBuf> = closed.iter().chain(&hidden).collect();
+    let held = home.map_or_else(Vec::new, |home| above(&home, &kept));
     Some(Guard {
         open: vec![choices.join(look::THEIRS)],
-        hidden: vec![
-            place::folder(Kind::State, &said)?.join(sites),
-            place::folder(Kind::Cache, &said)?.join(sites),
-        ],
+        hidden,
+        held,
         closed,
     })
 }
@@ -303,6 +340,7 @@ pub fn sandbox(places: &Places, lasts: i32, command: &[OsString]) -> Vec<OsStrin
         guarded,
         open,
         hidden,
+        held,
         display,
     } = places;
     let mut all: Vec<OsString> = Vec::new();
@@ -322,6 +360,29 @@ pub fn sandbox(places: &Places, lasts: i32, command: &[OsString]) -> Vec<OsStrin
     // An empty folder of the program's own lies over each of these.
     for place in hidden {
         add(&[&"--tmpfs", place]);
+    }
+    // A folder that something is mounted on cannot be moved or taken
+    // away, by whatever path it is reached. So each folder above a guarded
+    // one gets an empty folder mounted on it, and not where the program
+    // sees it: in a second view of the folder it lies in, which nothing
+    // can be written through. Where the program sees it nothing changes,
+    // and a file still moves in and out of it in one step, as the trash
+    // needs. The views lie in the session's folder, which the program's
+    // own is put over next, so it reaches none of them.
+    let views = mine.join(HELD);
+    add(&[&"--tmpfs", &views]);
+    let mut lie: BTreeMap<&Path, Vec<&OsStr>> = BTreeMap::new();
+    for folder in held {
+        if let (Some(parent), Some(name)) = (folder.parent(), folder.file_name()) {
+            lie.entry(parent).or_default().push(name);
+        }
+    }
+    for (at, (parent, names)) in lie.iter().enumerate() {
+        let view = views.join(at.to_string());
+        add(&[&"--ro-bind", parent, &view]);
+        for name in names {
+            add(&[&"--tmpfs", &view.join(name)]);
+        }
     }
     // The session's folder holds the compositor's own socket, the service
     // manager's, and other apps' helpers. The program gets one of its own.
@@ -555,6 +616,70 @@ mod tests {
     }
 
     #[test]
+    fn the_folders_above_what_is_guarded_are_held_in_place() {
+        let places = places();
+        let held: Vec<_> = places.held.iter().map(|at| at.to_str().unwrap()).collect();
+        // Each folder between the person's own and a guarded one, and none
+        // that is guarded itself: those have a mount on them already.
+        assert_eq!(
+            held,
+            [
+                "/home/ada/.cache",
+                "/home/ada/.cache/colibrium",
+                "/home/ada/.config",
+                "/home/ada/.local",
+                "/home/ada/.local/share",
+                "/home/ada/.local/state",
+            ]
+        );
+        let all = words(&sandbox(&places, 5, &["chrome".into()]));
+        let views = "/run/user/1000/clbr-wrap/clbr-program-chrome-7/held";
+        let begin = all.iter().position(|word| word == views).expect(views);
+        assert_eq!(all[begin - 1], "--tmpfs");
+        // The views are made of the folders as the program sees them, so
+        // what is hidden there is hidden in a view too.
+        let hidden = "/home/ada/.cache/colibrium/sites";
+        assert!(all.iter().position(|word| word == hidden).unwrap() < begin);
+        let lie = [
+            ("/home/ada", vec![".cache", ".config", ".local"]),
+            ("/home/ada/.cache", vec!["colibrium"]),
+            ("/home/ada/.local", vec!["share", "state"]),
+        ];
+        let mut last = begin;
+        for (at, (parent, names)) in lie.iter().enumerate() {
+            let view = format!("{views}/{at}");
+            let bound = all.iter().position(|word| *word == view).expect(&view);
+            // Nothing is written through a view.
+            assert_eq!(
+                (all[bound - 2].as_str(), all[bound - 1].as_str()),
+                ("--ro-bind", *parent)
+            );
+            for name in names {
+                let on = format!("{view}/{name}");
+                let put = all.iter().position(|word| *word == on).expect(&on);
+                assert_eq!(all[put - 1], "--tmpfs");
+                assert!(put > bound);
+                last = last.max(put);
+            }
+        }
+        // The program's own session folder is put over the session's after
+        // that, and the views lie under it.
+        let run = all
+            .windows(3)
+            .position(|three| three[0] == "--bind" && three[2] == "/run/user/1000");
+        assert!(run.unwrap() > last);
+        // Where the program sees a held folder, nothing is mounted on it:
+        // a file moves in and out of it in one step.
+        for folder in &held {
+            let on = all.windows(3).any(|three| {
+                (three[0] == "--tmpfs" && three[1] == *folder)
+                    || (three[0].ends_with("bind") && three[2] == *folder)
+            });
+            assert!(!on, "{folder}");
+        }
+    }
+
+    #[test]
     fn what_is_kept_follows_where_the_session_says_the_folders_are() {
         let said = |name: &str| {
             let at = match name {
@@ -592,6 +717,18 @@ mod tests {
             [
                 Path::new("/home/ada/.local/state/colibrium/sites"),
                 Path::new("/home/ada/.cache/colibrium/sites")
+            ]
+        );
+        // Folders that lie outside the person's own folder are held by
+        // whoever owns what is above them, and not by a mount.
+        assert_eq!(
+            guard.held,
+            [
+                Path::new("/home/ada/.cache"),
+                Path::new("/home/ada/.cache/colibrium"),
+                Path::new("/home/ada/.local"),
+                Path::new("/home/ada/.local/share"),
+                Path::new("/home/ada/.local/state"),
             ]
         );
         // With no folder of the person's known, nothing can be kept, and

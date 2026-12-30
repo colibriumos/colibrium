@@ -201,6 +201,12 @@ stays: ask the person, then call `closeWindow()`, or `unsaved(true)`
 again to stay open. No access is needed. A second close with no word
 from the page closes the tile, so never count on it to keep a window.
 
+The whole screen is the person's to give, with Super + F. A page that
+calls `requestFullscreen()` fills its own tile and no more, and the
+desktop tells the person which key to press. Only a tile of an app that
+came with the desktop gets the screen from that call. So do not draw a
+"full screen" button: say "Super + F" where it helps.
+
 ## Desktop conventions
 
 - Nothing is refused in silence. When the desktop says no, the page shows

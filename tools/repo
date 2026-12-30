@@ -1,9 +1,15 @@
 #!/bin/sh
-# Makes a folder that holds one Colibrium package into a package repository
-# that pacman reads: the package signed, and a list of what is there,
-# signed too. The Action that publishes runs this, and so does a test.
+# Makes a folder that holds the desktop's packages into a package
+# repository that pacman reads: each package signed, and a list of what is
+# there, signed too. The Action that publishes runs this, and so does a
+# test.
 #
 #   PACKAGE_SIGNING_KEY=<the private half> tools/repo <folder>
+#
+# The folder holds the Colibrium package, and may hold others the desktop
+# needs and Arch Linux does not have, such as Flea. A package that has its
+# signature beside it was released before: it is left as it is, and the
+# signature is checked. A package without one is signed.
 #
 # The private half of the key is given in that variable and nowhere else.
 # It goes into a keyring made for this run, which is removed when the run
@@ -12,7 +18,7 @@
 #
 # In the folder afterwards, as a release on GitHub holds them, which
 # cannot hold links:
-#   colibrium-<version>-x86_64.pkg.tar.zst and its .sig
+#   each <name>-<version>-x86_64.pkg.tar.zst and its .sig
 #   colibrium.db and colibrium.files, each with its .sig
 set -eu
 root=$(cd -P -- "$(dirname -- "$0")/.." && pwd)
@@ -37,11 +43,19 @@ known=$(gpg --batch --show-keys --with-colons "$root/packaging/colibrium.asc" | 
 
 cd "$folder"
 set -- colibrium-[0-9]*.pkg.tar.zst
-[ $# -eq 1 ] && [ -f "$1" ] || fail "expected one package in $folder"
-package=$1
-rm -f -- "$package.sig" colibrium.db colibrium.db.* colibrium.files colibrium.files.*
-gpg --batch --local-user "$key" --detach-sign --no-armor --output "$package.sig" "$package"
-repo-add --quiet --sign --key "$key" colibrium.db.tar.gz "$package"
+[ $# -eq 1 ] && [ -f "$1" ] || fail "expected one Colibrium package in $folder"
+set -- *.pkg.tar.zst
+signed=
+for package in "$@"; do
+    if [ -f "$package.sig" ]; then
+        continue
+    fi
+    gpg --batch --local-user "$key" --detach-sign --no-armor --output "$package.sig" "$package"
+    signed="$signed $package"
+done
+[ -n "$signed" ] || fail "every package in $folder was released before"
+rm -f -- colibrium.db colibrium.db.* colibrium.files colibrium.files.*
+repo-add --quiet --sign --key "$key" colibrium.db.tar.gz "$@"
 for kind in db files; do
     rm -f -- "colibrium.$kind" "colibrium.$kind.sig" "colibrium.$kind.tar.gz.old" "colibrium.$kind.tar.gz.old.sig"
     mv -- "colibrium.$kind.tar.gz" "colibrium.$kind"
@@ -49,9 +63,10 @@ for kind in db files; do
 done
 
 # Checked the way a computer will: with the public half and nothing else.
+# That holds for a signature that was there before as well.
 export GNUPGHOME="$check"
 gpg --batch --quiet --import "$root/packaging/colibrium.asc"
-for file in "$package" colibrium.db colibrium.files; do
+for file in "$@" colibrium.db colibrium.files; do
     gpg --batch --quiet --verify "$file.sig" "$file" 2>/dev/null || fail "$file is not signed by the key"
 done
-echo "repo: $package and the list are signed by $key"
+echo "repo: signed$signed, and the list of $# package(s), with $key"

@@ -558,6 +558,27 @@ pub fn defaults(apps: &[(String, access::Manifest)]) -> String {
     format!("[Default Applications]\n{}", lines.concat())
 }
 
+/// One more line for that file. A folder is not a file an app is handed:
+/// it opens in the file manager that is installed, the first of these
+/// that is.
+pub fn managed() -> String {
+    format!("inode/directory={};\n", MANAGERS.join(";"))
+}
+
+/// The file managers a folder opens in, by the names of their files in
+/// the system's list of programs. Flea is first: it is the one the window
+/// to pick a file in is taken from, where it is installed. The others are
+/// the ones Arch Linux has. Without this line a folder opens in whatever
+/// program says it can show one, which may be an editor or a music player.
+const MANAGERS: [&str; 6] = [
+    "com.thisisgm.flea.desktop",
+    "org.gnome.Nautilus.desktop",
+    "org.kde.dolphin.desktop",
+    "thunar.desktop",
+    "nemo.desktop",
+    "pcmanfm.desktop",
+];
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -670,13 +691,26 @@ mod tests {
     /// say they open, and nothing written by hand. Run the tests with
     /// `CLBR_WRITE_ENTRIES=1` to write them again after an app changed.
     #[test]
+    fn a_folder_opens_in_a_file_manager_and_in_no_app() {
+        let line = managed();
+        assert!(line.starts_with("inode/directory=com.thisisgm.flea.desktop;"));
+        assert!(line.ends_with(".desktop;\n"));
+        // None of the desktop's own apps is handed a folder.
+        assert!(!line.contains("dev.colibrium."));
+        let kept = fs::read_to_string(
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("packaging/applications/mimeapps.list"),
+        );
+        assert!(kept.unwrap().ends_with(&line));
+    }
+
+    #[test]
     fn the_packaged_entries_are_what_the_apps_say() {
         let here = Path::new(env!("CARGO_MANIFEST_DIR"));
         let all = access::installed(&Apps::new(here.join("apps"), None));
         let programs = Path::new("/usr/lib/colibrium");
         let entries = all.iter().filter_map(|(id, app)| entry(id, app, programs));
         let mut made: Vec<(String, String)> = entries.collect();
-        made.push(("mimeapps.list".to_owned(), defaults(&all)));
+        made.push(("mimeapps.list".to_owned(), defaults(&all) + &managed()));
         made.sort();
         let folder = here.join("packaging/applications");
         if std::env::var_os("CLBR_WRITE_ENTRIES").is_some() {

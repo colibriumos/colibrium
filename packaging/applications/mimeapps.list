@@ -60,3 +60,4 @@ text/x-rst=dev.colibrium.editor.desktop
 text/x-awk=dev.colibrium.editor.desktop
 text/x-sed=dev.colibrium.editor.desktop
 text/x-gradle=dev.colibrium.editor.desktop
+inode/directory=com.thisisgm.flea.desktop;org.gnome.Nautilus.desktop;org.kde.dolphin.desktop;thunar.desktop;nemo.desktop;pcmanfm.desktop;
